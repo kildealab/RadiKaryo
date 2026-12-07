@@ -1,7 +1,7 @@
 # RadiKaryo v1.5 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
 
 <p align = "center">
-<img src="images/ascii_art_text.png" alt="Ascii art of RadiKaryo"><br>
+<img src="images/ascii-art-text.png" alt="Ascii art of RadiKaryo"><br>
 </p>
 
 Writing a C++ toolkit capable of parsing the Standard for DNA Damage<sup><a id="cite-1" href="#ref-1">[1]</a></sup> (SDD) file header and data fields,
