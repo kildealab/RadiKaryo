@@ -350,7 +350,7 @@ bool Karyogram::renderSDDkaryogram(                                           //
             double centromereEnd = genericCentromereEnd;
 
             // Replace them with the annotation's centromere for this chromosome, if it has one (kept as a fraction, so it scales to the file's size).
-            annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(firstIndex), chromosomeSizes), centromereStart, centromereEnd);
+            annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(firstIndex), chromosomeSizes), chromosomeSize * 1000000.0, centromereStart, centromereEnd);
 
 
             // ------------------------------------------------
@@ -427,7 +427,8 @@ bool Karyogram::renderSDDkaryogram(                                           //
 
             // Replace them with the annotation's centromere for this chromosome, if it has one: the same fraction for both homologs, so it
             // scales proportionally to each homolog's size.
-            if (annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(firstIndex), chromosomeSizes), firstCentromereStart, firstCentromereEnd))
+            if (annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(firstIndex), chromosomeSizes), chromosomeSizes[firstIndex] * 1000000.0,
+                firstCentromereStart, firstCentromereEnd))
             {
                 secondCentromereStart = firstCentromereStart;
                 secondCentromereEnd = firstCentromereEnd;
@@ -556,8 +557,8 @@ bool Karyogram::renderSDDkaryogram(                                           //
     double yCentromereStart = genericCentromereStart;
     double yCentromereEnd = genericCentromereEnd;
 
-    annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(xIndex), chromosomeSizes), xCentromereStart, xCentromereEnd);
-    annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(yIndex), chromosomeSizes), yCentromereStart, yCentromereEnd);
+    annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(xIndex), chromosomeSizes), chromosomeSizes[xIndex] * 1000000.0, xCentromereStart, xCentromereEnd);
+    annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(yIndex), chromosomeSizes), chromosomeSizes[yIndex] * 1000000.0, yCentromereStart, yCentromereEnd);
 
     // Scale the X and Y chromosome heights relative to the largest chromosome.
     double xHeight = (chromosomeSizes[xIndex] / maxBP) * maxRenderHeight;

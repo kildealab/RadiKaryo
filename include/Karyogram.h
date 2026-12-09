@@ -81,16 +81,29 @@ struct GenomeAnnotation                         // Centromeres and cytobands of 
     std::map<std::string, std::vector<CytobandPosition>> cytobands;     // Bands from the p-arm end, for the zoomed homolog view only
 
     // Sets startFraction and endFraction to the chromosome's centromere as fractions of its length, so it scales to the chromosome size
-    // given in the SDD/SDR file. Returns false and leaves both untouched when there is no usable centromere for that chromosome.
-    bool centromereFractions(const std::string& chromosome, double& startFraction, double& endFraction) const
+    // given in the SDD/SDR file. A centromere with no reference length (a centromere file given without cytobands for that chromosome) is
+    // taken in bp along the file's chromosome, fileLengthBp, and clamped to it. Returns false and leaves both untouched when there is no
+    // usable centromere for that chromosome.
+    bool centromereFractions(const std::string& chromosome, double fileLengthBp, double& startFraction, double& endFraction) const
     {
         const auto found = centromeres.find(chromosome);
-        if (found == centromeres.end() || found->second.length <= 0 || found->second.end <= found->second.start)
+        if (found == centromeres.end() || found->second.end <= found->second.start)
         {
             return false;
         }
-        startFraction = static_cast<double>(found->second.start) / static_cast<double>(found->second.length);
-        endFraction = static_cast<double>(found->second.end) / static_cast<double>(found->second.length);
+        const double length = (found->second.length > 0) ? static_cast<double>(found->second.length) : fileLengthBp;
+        if (length <= 0.0)
+        {
+            return false;
+        }
+        const double start = std::clamp(static_cast<double>(found->second.start) / length, 0.0, 1.0);
+        const double end = std::clamp(static_cast<double>(found->second.end) / length, 0.0, 1.0);
+        if (end <= start)
+        {
+            return false;
+        }
+        startFraction = start;
+        endFraction = end;
         return true;
     }
 
@@ -136,6 +149,24 @@ struct GenomeAnnotation                         // Centromeres and cytobands of 
 
 // The built-in T2T-CHM13v2.0 cytobands (humanCytobands in KaryogramLayout.cpp), with centromeres from their acen bands, drawn when the user passes -kh.
 const GenomeAnnotation& humanGenomeAnnotation();
+
+// Reading UCSC-style centromere and cytoband files (KaryogramLayout.cpp). Both read tab-separated, comma-separated or space-separated text:
+// '#' lines and a header row are skipped, the chromosome is the first field starting with "chr" (else the first field), and the next two
+// fields are its start and end in bp. Only chromosomes chr1..chrN, chrX and chrY (the "chr" is optional) are kept; other contigs (chrM,
+// chrUn_..., chr1_..._random, alt and fix patches) are skipped. Problems are printed to std::cerr; false means the file gave nothing usable.
+
+// Fills annotation.centromeres from a centromere file (e.g. UCSC centromeres.txt). Several rows for one chromosome are merged into one span,
+// from the smallest start to the largest end. The centromeres have no reference length, so they are taken in bp along the SDD/SDR chromosome.
+bool loadCentromereFile(const std::string& path, GenomeAnnotation& annotation);
+
+// Fills annotation.cytobands from a cytoband file (UCSC cytoBand.txt: chrom, chromStart, chromEnd, name, gieStain), each chromosome's
+// bands sorted from the p-arm end. Unknown stains are drawn as gneg.
+bool loadCytobandFile(const std::string& path, GenomeAnnotation& annotation);
+
+// Builds the annotation for -ku from exactly one of the user's files (the other path empty). A centromere file sets only the centromeres
+// (in bp along the SDD/SDR chromosome) and draws no cytobands. A cytoband file sets the cytobands and, from their acen bands, the centromeres,
+// both scaled to the SDD/SDR chromosome size (reference length = end of the last band). Returns false if no file, both files, or a file failed.
+bool loadUserGenomeAnnotation(const std::string& centromerePath, const std::string& cytobandPath, GenomeAnnotation& annotation);
 
 // Traces (does not stroke or fill) the outline of a karyogram chromosome bar: a capsule width x height at x, y with a centromere notch on
 // both sides at each height in pinchCentersY, ends rounded or flat. Defined in KaryogramLayout.cpp.

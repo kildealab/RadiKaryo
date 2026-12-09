@@ -4,6 +4,10 @@
 #include <cmath>
 #include <string>
 #include <algorithm>
+#include <cctype>
+#include <fstream>
+#include <set>
+#include <sstream>
 
 #include "Karyogram.h"
 
@@ -1091,6 +1095,352 @@ const GenomeAnnotation& humanGenomeAnnotation()
 
 
 
+// ------------------------------------------------------------------------------------------------------------------------------------------
+// Reading UCSC-style centromere and cytoband files (-ku)
+// ------------------------------------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+    struct AnnotationRow                                                    // One usable row of a centromere or cytoband file.
+    {
+        std::string chromosome;                                             // Normalised name: "1", "2", ..., "X" or "Y"
+        long long start = 0;                                                // Start in bp
+        long long end = 0;                                                  // End in bp
+        std::vector<std::string> rest;                                      // Fields after the end, e.g. band name and stain
+        int lineNumber = 0;                                                 // For messages
+    };
+
+    // Removes spaces, tabs and a pair of surrounding quotes from a field, so "chr1" and chr1 read the same. Returns the cleaned field.
+    std::string cleanField(const std::string& field)
+    {
+        const std::size_t first = field.find_first_not_of(" \t\"'");
+        const std::size_t last = field.find_last_not_of(" \t\"'");
+        return (first == std::string::npos) ? std::string() : field.substr(first, last - first + 1);
+    }
+
+    // Splits a line on tabs if it has any, otherwise on commas, otherwise on runs of spaces, so TSV, CSV and space-separated files all read.
+    std::vector<std::string> splitAnnotationLine(const std::string& line)
+    {
+        std::vector<std::string> fields;
+
+        if (line.find('\t') != std::string::npos || line.find(',') != std::string::npos)
+        {
+            const char delimiter = (line.find('\t') != std::string::npos) ? '\t' : ',';
+            std::size_t begin = 0;
+
+            while (true)
+            {
+                const std::size_t next = line.find(delimiter, begin);
+                fields.push_back(cleanField(line.substr(begin, next - begin)));
+                if (next == std::string::npos)
+                {
+                    break;
+                }
+                begin = next + 1;
+            }
+        }
+        else
+        {
+            std::istringstream words(line);
+            std::string word;
+            while (words >> word)
+            {
+                fields.push_back(cleanField(word));
+            }
+        }
+
+        return fields;
+    }
+
+    // Reads a whole non-negative number of bp from a field; false for anything else (a header word, a decimal, a negative number).
+    bool parseBasePairs(const std::string& field, long long& value)
+    {
+        if (field.empty() || field.size() > 15 || !std::all_of(field.begin(), field.end(), [](unsigned char c) { return std::isdigit(c) != 0; }))
+        {
+            return false;
+        }
+        value = std::stoll(field);
+        return true;
+    }
+
+    // Turns "chr1", "Chr01", "1", "chrX" or "x" into "1" or "X". Returns an empty name for every other contig (chrM, chrUn_..., chr1_..._random,
+    // alt and fix patches), which the karyograms never draw.
+    std::string normaliseChromosomeName(const std::string& field)
+    {
+        std::string name = field;
+
+        if (name.size() > 3 && (name[0] == 'c' || name[0] == 'C') && (name[1] == 'h' || name[1] == 'H') && (name[2] == 'r' || name[2] == 'R'))
+        {
+            name = name.substr(3);
+        }
+
+        if (name == "X" || name == "x" || name == "Y" || name == "y")
+        {
+            return std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(name[0]))));
+        }
+
+        if (name.empty() || name.size() > 4 || !std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isdigit(c) != 0; }))
+        {
+            return std::string();
+        }
+
+        const int number = std::stoi(name);
+        return (number >= 1) ? std::to_string(number) : std::string();
+    }
+
+    // Reads every usable row of a centromere or cytoband file into rows. Skips empty lines, '#' lines, UCSC "track"/"browser" lines, a header
+    // row and contigs other than numbered chromosomes, X and Y. A malformed row after the first data row is reported and skipped.
+    // Returns false (with an ERROR printed) when the file cannot be opened or has no usable row.
+    bool readAnnotationRows(const std::string& path, const std::string& kind, std::vector<AnnotationRow>& rows)
+    {
+        std::ifstream file(path, std::ios::binary);
+
+        if (!file)
+        {
+            std::cerr << "ERROR: Could not open the " << kind << " file " << path << "\n";
+            return false;
+        }
+
+        std::string line;
+        int lineNumber = 0;
+        int skippedContigs = 0;
+        int badRows = 0;
+        bool seenData = false;
+
+        while (std::getline(file, line))
+        {
+            ++lineNumber;
+
+            if (lineNumber == 1 && line.rfind("\xEF\xBB\xBF", 0) == 0)                       // UTF-8 byte order mark written by some spreadsheets
+            {
+                line.erase(0, 3);
+            }
+            if (!line.empty() && line.back() == '\r')                                        // Windows line endings
+            {
+                line.pop_back();
+            }
+
+            const std::string trimmed = cleanField(line);
+            if (trimmed.empty() || trimmed[0] == '#' || trimmed.rfind("track", 0) == 0 || trimmed.rfind("browser", 0) == 0)
+            {
+                continue;
+            }
+
+            const std::vector<std::string> fields = splitAnnotationLine(line);
+
+            std::size_t chromosomeColumn = 0;                                                // UCSC centromeres.txt starts with a numeric bin column
+            for (std::size_t i = 0; i < fields.size(); ++i)
+            {
+                if (fields[i].size() >= 3 && (fields[i][0] == 'c' || fields[i][0] == 'C') && (fields[i][1] == 'h' || fields[i][1] == 'H'))
+                {
+                    chromosomeColumn = i;
+                    break;
+                }
+            }
+
+            AnnotationRow row;
+            row.lineNumber = lineNumber;
+
+            if (chromosomeColumn + 2 >= fields.size() || !parseBasePairs(fields[chromosomeColumn + 1], row.start)
+                || !parseBasePairs(fields[chromosomeColumn + 2], row.end))
+            {
+                if (seenData)                                                                // Before any data this is a header row
+                {
+                    ++badRows;
+                    if (badRows <= 5)
+                    {
+                        std::cerr << "WARNING: " << kind << " file line " << lineNumber << " has no chromosome, start and end; skipped.\n";
+                    }
+                }
+                continue;
+            }
+
+            seenData = true;
+            row.chromosome = normaliseChromosomeName(fields[chromosomeColumn]);
+
+            if (row.chromosome.empty())
+            {
+                ++skippedContigs;
+                continue;
+            }
+
+            if (row.end <= row.start)
+            {
+                ++badRows;
+                if (badRows <= 5)
+                {
+                    std::cerr << "WARNING: " << kind << " file line " << lineNumber << " ends before it starts; skipped.\n";
+                }
+                continue;
+            }
+
+            row.rest.assign(fields.begin() + static_cast<std::ptrdiff_t>(chromosomeColumn) + 3, fields.end());
+            rows.push_back(row);
+        }
+
+        if (badRows > 5)
+        {
+            std::cerr << "WARNING: " << badRows << " rows of the " << kind << " file were skipped in all.\n";
+        }
+
+        if (skippedContigs > 0)
+        {
+            std::cout << "Skipped " << skippedContigs << " " << kind << " row(s) of other contigs (e.g. chrM, chrUn, _random, _alt, _fix).\n";
+        }
+
+        if (rows.empty())
+        {
+            std::cerr << "ERROR: The " << kind << " file " << path << " has no rows for chr1..chrN, chrX or chrY.\n";
+            return false;
+        }
+
+        return true;
+    }
+}
+
+
+
+// Reads a centromere file into annotation.centromeres (see Karyogram.h): one span per chromosome, from its smallest start to its largest end,
+// with no reference length yet. Returns false when the file gives no usable row.
+bool loadCentromereFile(
+    const std::string& path,                                                // Centromere file given by the user
+    GenomeAnnotation& annotation)                                           // Receives the centromeres; its cytobands are left alone
+{
+    std::vector<AnnotationRow> rows;
+
+    if (!readAnnotationRows(path, "centromere", rows))
+    {
+        return false;
+    }
+
+    for (const AnnotationRow& row : rows)
+    {
+        const auto found = annotation.centromeres.find(row.chromosome);
+
+        if (found == annotation.centromeres.end())
+        {
+            annotation.centromeres[row.chromosome] = CentromerePosition{row.chromosome, row.start, row.end, 0};
+        }
+        else
+        {
+            found->second.start = std::min(found->second.start, row.start);
+            found->second.end = std::max(found->second.end, row.end);
+        }
+    }
+
+    return true;
+}
+
+
+
+// Reads a cytoband file into annotation.cytobands (see Karyogram.h), each chromosome's bands sorted by start. Warns about rows without a band
+// name or stain, unknown stains (drawn as gneg) and gaps or overlaps between bands (the strip draws each band up to the next one's start).
+// Returns false when the file gives no usable row.
+bool loadCytobandFile(
+    const std::string& path,                                                // Cytoband file given by the user
+    GenomeAnnotation& annotation)                                           // Receives the cytobands; its centromeres are left alone
+{
+    std::vector<AnnotationRow> rows;
+
+    if (!readAnnotationRows(path, "cytoband", rows))
+    {
+        return false;
+    }
+
+    static const std::set<std::string> knownStains = {"gneg", "gpos25", "gpos50", "gpos75", "gpos100", "acen", "gvar", "stalk"};
+    int missingColumns = 0;
+    std::set<std::string> unknownStains;
+    std::map<std::string, std::vector<CytobandPosition>> bands;
+
+    for (const AnnotationRow& row : rows)
+    {
+        if (row.rest.size() < 2)
+        {
+            ++missingColumns;
+        }
+
+        CytobandPosition band{row.chromosome, row.start, row.end, row.rest.size() >= 1 ? row.rest[0] : std::string(),
+                              row.rest.size() >= 2 ? row.rest[1] : std::string("gneg")};
+
+        if (knownStains.count(band.stain) == 0)
+        {
+            unknownStains.insert(band.stain);
+            band.stain = "gneg";
+        }
+
+        bands[row.chromosome].push_back(band);
+    }
+
+    if (missingColumns > 0)
+    {
+        std::cerr << "WARNING: " << missingColumns << " cytoband row(s) have no band name and Giemsa stain columns; drawn unnamed, as gneg.\n";
+    }
+
+    for (const std::string& stain : unknownStains)
+    {
+        std::cerr << "WARNING: Unknown cytoband stain '" << stain << "' drawn as gneg (known: gneg, gpos25-100, acen, gvar, stalk).\n";
+    }
+
+    for (auto& [chromosome, list] : bands)
+    {
+        std::sort(list.begin(), list.end(), [](const CytobandPosition& a, const CytobandPosition& b) { return a.start < b.start; });
+
+        long long previousEnd = 0;
+        for (const CytobandPosition& band : list)
+        {
+            if (band.start != previousEnd)
+            {
+                std::cerr << "WARNING: Cytobands of chr" << chromosome << " have a " << (band.start > previousEnd ? "gap" : "overlap")
+                          << " at " << band.start << " bp; each band is drawn up to the next one's start.\n";
+                break;
+            }
+            previousEnd = band.end;
+        }
+
+        annotation.cytobands[chromosome] = list;
+    }
+
+    return true;
+}
+
+
+
+// Builds the -ku annotation from the user's centromere file or cytoband file, never both (see Karyogram.h). Alters only annotation.
+bool loadUserGenomeAnnotation(
+    const std::string& centromerePath,                                      // Centromere file, or empty
+    const std::string& cytobandPath,                                        // Cytoband file, or empty
+    GenomeAnnotation& annotation)                                           // Receives the centromeres, and the cytobands of a cytoband file
+{
+    annotation = GenomeAnnotation();
+
+    if (centromerePath.empty() && cytobandPath.empty())
+    {
+        std::cerr << "ERROR: -ku needs a centromere file or a cytoband file.\n";
+        return false;
+    }
+
+    if (!centromerePath.empty() && !cytobandPath.empty())
+    {
+        std::cerr << "ERROR: Give -ku a centromere file or a cytoband file, not both (a cytoband file already gives the centromeres).\n";
+        return false;
+    }
+
+    if (!centromerePath.empty())
+    {
+        return loadCentromereFile(centromerePath, annotation);              // Centromeres only, no cytobands
+    }
+
+    if (!loadCytobandFile(cytobandPath, annotation))
+    {
+        return false;
+    }
+
+    annotation.centromeresFromAcenBands();                                  // Centromeres from the acen bands, scaled like the bands
+
+    return true;
+}
+
+
 // Returns the chromosome name ("1", "2", ..., "X", "Y") of a strand, i.e. of an index into the file's chromosome sizes, so annotation tables
 // can be looked up by name. Follows the layout of the sizes: non-homologous [count,1,2,...,N,Y,X], adjacent homologs [count,1,1,2,2,...,Y,X]
 // or split homologs [count,1,2,...,N,1,2,...,N,Y,X]. Returns an empty name for an index outside the list.
@@ -1157,7 +1507,7 @@ bool Karyogram::getCentromereForOriginalStrand(
 
     if (activeAnnotation != nullptr)
     {
-        activeAnnotation->centromereFractions(chromosomeNameForStrand(oldStrandID, sizes), startFraction, endFraction);
+        activeAnnotation->centromereFractions(chromosomeNameForStrand(oldStrandID, sizes), chromosomeSizeBP, startFraction, endFraction);
     }
 
     centromereStartBP = startFraction * chromosomeSizeBP;
