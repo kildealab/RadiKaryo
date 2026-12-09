@@ -1316,15 +1316,14 @@ function drawBandStrip(svg, piece, x, h, slotTitle) {
 const D_LEGEND_WIDTH = 240;                 // Width of the symbol legend left of the ruler.
 
 // Draws the karyogram's symbol legend as a column in the zoomed view, fixed while zooming: for SDR chromosome, centromere, reversed segment,
-// moved segment and ecDNA (as on the karyogram); for SDD chromosome, double-strand break, single-strand break and centromere. Symbols use the open homolog's colour
-// and are drawn as in the zoomed view. Alters the SVG only.
+// moved segment and ecDNA (as on the karyogram); for SDD chromosome, double-strand break, single-strand break and centromere. Symbols are white with a black outline
+// (centromere gray, moved-segment arrow red) and are drawn as in the zoomed view. Alters the SVG only.
 function legendItems() {
   return dSlot.pieces.some((p) => p.damages.length) ? ['Chromosome', 'Double-Strand Break', 'Single-Strand Break', 'Base Damage', 'Centromere']
                                                    : ['Chromosome', 'Centromere', 'Reversed Segment', 'Moved Segment', 'ecDNA'];
 }
 function drawDetailLegend(svg, x, y, row = D_LEGEND_ROW) {
-  const firstSeg = dSlot.pieces.flatMap((p) => p.segs).find((s) => !s[3]);
-  const color = firstSeg ? firstSeg[2] : '#e69545';
+  const color = '#ffffff';                                          // White with a black outline: a slot can hold pieces of several chromosomes
   const symbolX = x + 14, textX = x + 52;
   const items = legendItems();
   const g = svgElement(svg, 'g', {});
@@ -1354,7 +1353,7 @@ function drawDetailLegend(svg, x, y, row = D_LEGEND_ROW) {
       svgElement(g, 'line', { x1: symbolX - 6, y1: cy, x2: symbolX + w + 6, y2: cy, stroke: '#000', 'stroke-width': 1.5 });
     } else if (name === 'Single-Strand Break') {
       bar(cy - 15, 30);
-      svgElement(g, 'line', { x1: cx - 5, y1: cy, x2: cx + 5, y2: cy, stroke: '#fff', 'stroke-width': 2 });
+      svgElement(g, 'rect', { x: cx - 6, y: cy - 1.5, width: 12, height: 3, fill: '#fff', stroke: '#000', 'stroke-width': 1 });   // Outlined so it shows on the white bar
     } else if (name === 'Base Damage') {
       bar(cy - 15, 30);
       drawBaseDots(g, cx, cy, 1, w);                                   // One dot, as for a single base damage

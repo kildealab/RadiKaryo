@@ -263,8 +263,8 @@ void Karyogram::drawSDDlegend(                                     // Function t
     cairo_line_to(cr, chromosomeX, constrictionTop);
     cairo_close_path(cr);
 
-    // Generic chromosome colour
-    RGB chromosomeColor = generateChromosomeColor(0, 24);       // total number of chromosomes does not matter for generic chromosome drawing
+    // Legend symbols are white with a black outline, since the pieces they stand for can come from any chromosome
+    RGB chromosomeColor = {1.0, 1.0, 1.0};
     cairo_set_source_rgb(cr, chromosomeColor.r, chromosomeColor.g, chromosomeColor.b);
     cairo_fill_preserve(cr);
 
@@ -542,7 +542,7 @@ void Karyogram::drawSDRlegend(cairo_t* cr, double legendY)
     cairo_line_to(cr, chromosomeX, constrictionTop);
     cairo_close_path(cr);
 
-    RGB chromosomeColor = generateChromosomeColor(0, 24);
+    RGB chromosomeColor = {1.0, 1.0, 1.0};					// Legend symbols are white with a black outline, since the pieces they stand for can come from any chromosome
 
     cairo_set_source_rgb(cr, chromosomeColor.r, chromosomeColor.g, chromosomeColor.b);
     cairo_fill_preserve(cr);
@@ -633,6 +633,16 @@ void Karyogram::drawSDRlegend(cairo_t* cr, double legendY)
     cairo_new_path(cr);
 
     drawCircularFragment(cr, ecDNAX, legendCenterY, ecDNADiameter, chromosomeColor);
+
+    // Black outlines on the outer and inner circles so the white ring shows on the white legend background
+    cairo_set_source_rgb(cr, 0.1, 0.1, 0.1);
+    cairo_set_line_width(cr, 1.0);
+    cairo_new_path(cr);
+    cairo_arc(cr, ecDNAX, legendCenterY, ecDNADiameter / 2.0, 0.0, 2.0 * M_PI);
+    cairo_stroke(cr);
+    cairo_new_path(cr);
+    cairo_arc(cr, ecDNAX, legendCenterY, ecDNADiameter / 4.0, 0.0, 2.0 * M_PI);
+    cairo_stroke(cr);
 
     cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
     cairo_move_to(cr, ecDNAX + 18.0, textBaseline);
