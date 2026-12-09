@@ -62,8 +62,8 @@ namespace
             << "The arguments must be given in this order:\n"
             << "  1. --sdd <file>   Input is an SDD file (DNA damage), or\n"
             << "     --sdr <file>   Input is an SDR file (mutations)\n"
-            << "  2. -kh            Draw one karyogram per cell, human genome (realistic centromere positions), or\n"
-            << "     -ko            Draw one karyogram per cell, other genome (generic centromere positions)\n"
+            << "  2. -kh            Draw one karyogram per cell, human genome (T2T-CHM13 centromeres, cytobands in the zoomed view), or\n"
+            << "     -ko            Draw one karyogram per cell, other genome (generic centromeres at 50%, no cytobands)\n"
             << "                    Optional. Without it, only the summary file is written. With it, karyograms open\n"
             << "                    in a web viewer in your browser unless a --save option follows.\n"
             << "  3. --save-png     Write PNG files to the output directory instead of opening the web viewer\n"
@@ -404,7 +404,7 @@ namespace
         const std::filesystem::path viewerPath = std::filesystem::absolute(viewerFolder /
             (inputPath.stem().string() + "_karyograms_" + genomeType + ".html"), error);
 
-        if (!writeKaryogramViewer(images, inputPath.filename().string(), viewerPath))
+        if (!writeKaryogramViewer(images, inputPath.filename().string(), viewerPath, genomeType == "human" ? &humanGenomeAnnotation() : nullptr))
         {
             return false;
         }

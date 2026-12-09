@@ -9,6 +9,8 @@
 namespace radikaryo
 {
 
+struct GenomeAnnotation;                        // Centromeres and cytobands of a genome (Karyogram.h)
+
 struct KaryogramPopupSection                    // One part of a chromosome's popup, e.g. "Homolog 1".
 {
     std::string heading;                        // Shown above the counts; may be empty when the chromosome has only one homolog.
@@ -34,8 +36,8 @@ struct KaryogramDetailSegment                   // One stretch of a drawn chromo
     double originStartMbp = -1.0;               // Span of these bases on the chromosome they came from (for a white gap: the deleted span); -1 when not known.
     double originEndMbp = -1.0;
     std::string originName;                     // Homolog the material came from, e.g. "Chromosome 5, homolog 2"; empty for white gaps or when not known.
-    double originLengthMbp = -1.0;              // Human genome only: length of that chromosome in the file, so the zoomed view can scale the GRCh38
-                                                // cytobands to it; -1 draws no cytobands (non-human genome, white gaps).
+    double originLengthMbp = -1.0;              // Length of that chromosome in the file, so the zoomed view can scale its cytobands to it; -1 draws no
+                                                // cytobands (no cytobands for that chromosome, e.g. -ko, or a white gap).
 };
 
 struct KaryogramDetailMarker                    // A feature too small to see at most zoom levels, e.g. an indel, marked with a pointer.
@@ -97,7 +99,8 @@ struct KaryogramImage                           // One karyogram to show in the 
 bool writeKaryogramViewer(
     const std::vector<KaryogramImage>& images,  // Karyograms to show, in order.
     const std::string& title,                   // Page title, e.g. the input file name.
-    const std::filesystem::path& htmlPath       // Where to write the HTML file.
+    const std::filesystem::path& htmlPath,      // Where to write the HTML file.
+    const GenomeAnnotation* annotation = nullptr    // Cytobands for the zoomed homolog view (e.g. &humanGenomeAnnotation() for -kh); none when null.
 );
 
 // Writes several files (e.g. every karyogram of an input file) into one .zip archive, stored without compression since PNG and

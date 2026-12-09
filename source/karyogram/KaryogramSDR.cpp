@@ -116,7 +116,7 @@ bool Karyogram::generateSDRkaryogram(					// Writes the SDR karyogram to a PNG (
     const std::string& outputFilename,
     KaryogramFormat format)
 {
-    return renderSDRkaryogram(masterHeader, subHeader, humanGenome, outputFilename, nullptr, format);
+    return renderSDRkaryogram(masterHeader, subHeader, humanGenome ? humanGenomeAnnotation() : GenomeAnnotation(), outputFilename, nullptr, format);
 }
 
 
@@ -127,14 +127,14 @@ bool Karyogram::generateSDRkaryogram(					// Returns the SDR karyogram as PNG or
     std::vector<unsigned char>& imageBytes,
     KaryogramFormat format)
 {
-    return renderSDRkaryogram(masterHeader, subHeader, humanGenome, std::string(), &imageBytes, format);
+    return renderSDRkaryogram(masterHeader, subHeader, humanGenome ? humanGenomeAnnotation() : GenomeAnnotation(), std::string(), &imageBytes, format);
 }
 
 
 bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the rearranged chromosome segments on the karyogram
     const SDRmasterHeader& masterHeader,				// Access SDR master header for intact chromosome sizes
     const SDRsubHeader& rawSubHeader, 					// Access SDR subheader for cell-by-cell damage/misrepair data
-    bool humanGenome,							// Check if human genome specified
+    const GenomeAnnotation& annotation,					// Centromeres and cytobands to draw; empty: generic centromeres, no cytobands
     const std::string& outputFilename,					// Output file name of the karyogram, concatenated with the start of the SDR filename (when imageBytes is null).
     std::vector<unsigned char>* imageBytes,				// If non-null, receives the image in memory instead.
     KaryogramFormat format)						// PNG or SVG.
@@ -147,7 +147,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
     currentDetailSlot = -1;
     detailIndels.clear();
     detailMasterHeader = &masterHeader;
-    detailHumanGenome = humanGenome;
+    activeAnnotation = &annotation;					// Read by every centromere lookup while this karyogram is drawn
 
     // Check for absent data in SDR headers/subHeaders
     if (rawSubHeader.dataRecords.empty())
@@ -655,7 +655,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
             {
                 cairo_surface_t* probeSurface = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, nullptr);
                 cairo_t* probe = cairo_create(probeSurface);
-                drawStackedMutations(probe, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, humanGenome, masterHeader, secondOldStrandID);
+                drawStackedMutations(probe, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, secondOldStrandID);
                 cairo_destroy(probe);
 
                 double inkX = 0.0, inkY = 0.0, inkWidth = 0.0, inkHeight = 0.0;
@@ -676,14 +676,14 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
             if (!leftRecords.empty())
             {
                 beginDetailSlot("Chromosome " + std::to_string(i + 1) + ", homolog 1", firstOldStrandID);
-                drawStackedMutations(cr, leftRecords, leftSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, humanGenome, masterHeader, firstOldStrandID);
+                drawStackedMutations(cr, leftRecords, leftSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, firstOldStrandID);
                 endDetailSlot();
             }
 
             if (!rightRecords.empty())
             {
                 beginDetailSlot("Chromosome " + std::to_string(i + 1) + ", homolog 2", secondOldStrandID);
-                drawStackedMutations(cr, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, humanGenome, masterHeader, secondOldStrandID);
+                drawStackedMutations(cr, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, secondOldStrandID);
                 endDetailSlot();
             }
 
@@ -708,7 +708,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
             if (!filtered.empty())						// If data present, draw the mutation and label it
             {
                 beginDetailSlot("Chromosome " + std::to_string(i + 1), firstOldStrandID);
-                drawStackedMutations(cr, filtered, groupCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, humanGenome, masterHeader, firstOldStrandID);
+                drawStackedMutations(cr, filtered, groupCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, firstOldStrandID);
                 endDetailSlot();
                 labelHeight = computeMaxBarHeight(filtered, maxLengthMbp, maxRenderHeight, firstOldStrandID, masterHeader);
             }
@@ -754,7 +754,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
         }
 
 	// Y and X are always the last two entries in the chromosome list, in that order, this ordering convention is required, not incidental 
-	// (see humanCentromeres in KaryogramLayout.cpp)
+	// (see chromosomeNameForStrand in KaryogramLayout.cpp)
         int yOldStrandID = chromosomeCount - 1;
         int xOldStrandID = chromosomeCount;
 
@@ -770,7 +770,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
         if (!yRecords.empty())
         {
             beginDetailSlot("Chromosome Y", yOldStrandID);
-            drawStackedMutations(cr, yRecords, yCenterPosX, sexChromPosY, chromosomeWidth, maxLengthMbp, maxRenderHeight, humanGenome, masterHeader, yOldStrandID);
+            drawStackedMutations(cr, yRecords, yCenterPosX, sexChromPosY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, yOldStrandID);
             endDetailSlot();
             yLabelHeight = computeMaxBarHeight(yRecords, maxLengthMbp, maxRenderHeight, yOldStrandID, masterHeader);
         }
@@ -787,7 +787,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
         if (!xRecords.empty())
         {
             beginDetailSlot("Chromosome X", xOldStrandID);
-            drawStackedMutations(cr, xRecords, xCenterPosX, sexChromPosY, chromosomeWidth, maxLengthMbp, maxRenderHeight, humanGenome, masterHeader, xOldStrandID);
+            drawStackedMutations(cr, xRecords, xCenterPosX, sexChromPosY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, xOldStrandID);
             endDetailSlot();
             xLabelHeight = computeMaxBarHeight(xRecords, maxLengthMbp, maxRenderHeight, xOldStrandID, masterHeader);
         }
@@ -851,7 +851,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
         // homeOldStrandID is only used by drawStackedMutations()/computeMaxBarHeight() to test for named single-strand shapes (deletion, ecDNA, etc.). 
 	// This record mixes two different strands' fragments, so none of those shapes can match regardless of which ID is passed.
         const int chromoplexyDetailSlot = beginDetailSlot("", combinedRecord.fragments.front().oldStrandID);	// Titled below, once the label is known
-        drawStackedMutations(cr, combinedRecords, slotCenterX, slotPosY, chromosomeWidth, maxLengthMbp, maxRenderHeight, humanGenome, masterHeader, combinedRecord.fragments.front().oldStrandID);
+        drawStackedMutations(cr, combinedRecords, slotCenterX, slotPosY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, combinedRecord.fragments.front().oldStrandID);
         endDetailSlot();
         const double slotLabelHeight = computeMaxBarHeight(combinedRecords, maxLengthMbp, maxRenderHeight, combinedRecord.fragments.front().oldStrandID, masterHeader);
 
@@ -1891,7 +1891,6 @@ void Karyogram::drawStackedMutations(
     double chromosomeWidth, 								// Chromosome width shout match fragment width
     double maxLengthMbp, 								// Max length to normalize the heights of all the chromosomes drawn
     double maxRenderHeight, 								// Put a cap on the height of the chromosome heights
-    bool humanGenome, 									// Check if user specified a human genome.
     const SDRmasterHeader& masterHeader,						// Check SDR master header for intact chromosome sizes layout
     int homeOldStrandID)								// The original chromosome this slot belongs to
 {
@@ -1926,7 +1925,7 @@ void Karyogram::drawStackedMutations(
         // fragments carry the inversion chevron. Every gap is drawn whether or not an excised partner exists in the file.
         const double remainingBarHeight = computeSDRbarHeight(originalSizeMbp, maxLengthMbp, maxRenderHeight);
         const double remainingBarX = slotCenterX - totalWidth / 2.0;
-        const std::vector<PaintedSegment> segments = buildDeletionRemainingSegments(*gapRemainingRecord, homeOldStrandID, humanGenome, masterHeader);
+        const std::vector<PaintedSegment> segments = buildDeletionRemainingSegments(*gapRemainingRecord, homeOldStrandID, masterHeader);
 
         drawPaintedFragment(cr, remainingBarX, posY, remainingBarHeight, chromosomeWidth, segments);
 
@@ -1955,7 +1954,7 @@ void Karyogram::drawStackedMutations(
                 const double centerY = excisedY + diameter / 2.0;
 
                 // A circular piece that kept the centromere is a ring chromosome, not ecDNA.
-                drawSingleOriginCircularPiece(cr, *piece, excisedColumnCenterX, centerY, diameter, homeOldStrandID, humanGenome, masterHeader);
+                drawSingleOriginCircularPiece(cr, *piece, excisedColumnCenterX, centerY, diameter, homeOldStrandID, masterHeader);
 
                 excisedY += diameter + verticalGap;
             }
@@ -1972,7 +1971,7 @@ void Karyogram::drawStackedMutations(
                 const double minPieceSize = 5.0;			// Keep a tiny excised deletion bar from shrinking below a visible size.
                 const double excisedBarHeight = std::max(minPieceSize, ((fragHigher - fragLower) / originalSizeMbp) * remainingBarHeight);
                 const double excisedBarX = excisedColumnCenterX - chromosomeWidth / 2.0;
-                const std::vector<PaintedSegment> pieceSegments = buildPaintedSegments(*piece, humanGenome, masterHeader);
+                const std::vector<PaintedSegment> pieceSegments = buildPaintedSegments(*piece, masterHeader);
 
                 drawPaintedFragment(cr, excisedBarX, excisedY, excisedBarHeight, chromosomeWidth, pieceSegments, roundTopCap, roundBottomCap, false);
 
@@ -2024,7 +2023,7 @@ void Karyogram::drawStackedMutations(
             const bool roundBottomCap = approxEqual(fragHigher, originalSizeMbp, delTolerance);
 
             const double pieceBarHeight = computeSDRbarHeight(pieceLengthMbp, maxLengthMbp, maxRenderHeight);
-            const std::vector<PaintedSegment> segments = buildPaintedSegments(*record, humanGenome, masterHeader);
+            const std::vector<PaintedSegment> segments = buildPaintedSegments(*record, masterHeader);
 
             drawPaintedFragment(cr, barX, excisedY, pieceBarHeight, chromosomeWidth, segments, roundTopCap, roundBottomCap, false);
 
@@ -2047,7 +2046,7 @@ void Karyogram::drawStackedMutations(
         const double ringColumnCenterX = barX + chromosomeWidth + circleColumnGap + column2Width / 2.0;
         const double ringCenterY = posY + ringDiameter / 2.0;
 
-        drawSingleOriginCircularPiece(cr, *ringRecord, ringColumnCenterX, ringCenterY, ringDiameter, homeOldStrandID, humanGenome, masterHeader);
+        drawSingleOriginCircularPiece(cr, *ringRecord, ringColumnCenterX, ringCenterY, ringDiameter, homeOldStrandID, masterHeader);
 
         return;
     }
@@ -2107,7 +2106,7 @@ void Karyogram::drawStackedMutations(
 
 	// Convert bar height of a chromosome in Mbp to a height in pixels on the image
 	const double recombinedBarHeight = computeSDRbarHeight(recombinedLengthMbp, maxLengthMbp, maxRenderHeight);
-	const std::vector<PaintedSegment> recombinedSegments = buildPaintedSegments(*recombinedRecord, humanGenome, masterHeader);
+	const std::vector<PaintedSegment> recombinedSegments = buildPaintedSegments(*recombinedRecord, masterHeader);
 
 	// Draw all the original and foreign fragments at a given chromosome slot
 	drawPaintedFragment(cr, columnX1, posY, recombinedBarHeight, chromosomeWidth, recombinedSegments);
@@ -2124,7 +2123,7 @@ void Karyogram::drawStackedMutations(
 
 	// Calculate the height of the deletion in pixels and build the deleted fragment beside the chromosome it originated from
         const double excisedBarHeight = computeSDRbarHeight(excisedLengthMbp, maxLengthMbp, maxRenderHeight);
-        const std::vector<PaintedSegment> excisedSegments = buildPaintedSegments(*excisedRecord, humanGenome, masterHeader);
+        const std::vector<PaintedSegment> excisedSegments = buildPaintedSegments(*excisedRecord, masterHeader);
 
 	// Draw the deleted segment at the set location beside its original chromosome
         drawPaintedFragment(cr, columnX2, posY, excisedBarHeight, chromosomeWidth, excisedSegments, roundTopCap, roundBottomCap, false);
@@ -2181,7 +2180,7 @@ void Karyogram::drawStackedMutations(
             {
                 // Pure single-strand case - reuse the same function plain multi-deletion already uses, position-sorted
                 // and robust to file-listing order.
-                baseSegments = buildDeletionRemainingSegments(*baseRecord, homeOldStrandID, humanGenome, masterHeader);
+                baseSegments = buildDeletionRemainingSegments(*baseRecord, homeOldStrandID, masterHeader);
 
                 // buildDeletionRemainingSegments scales by the chromosome's full original size, not just the fragment+gap sum.
                 // Match that here so the bar height stays consistent.
@@ -2198,7 +2197,7 @@ void Karyogram::drawStackedMutations(
                 // file order instead, inserting white gaps only between immediately-adjacent HOME-strand fragments.
                 // Home pieces moved within the chromosome: laid out like a single-strand record with
                 // moved pieces, so deleted stretches sit where they belong and moved pieces get their arrows.
-                baseSegments = buildMixedStrandSegmentsWithGaps(*baseRecord, homeOldStrandID, humanGenome, masterHeader, baseLengthMbp, homePiecesMoved(*baseRecord, homeOldStrandID));
+                baseSegments = buildMixedStrandSegmentsWithGaps(*baseRecord, homeOldStrandID, masterHeader, baseLengthMbp, homePiecesMoved(*baseRecord, homeOldStrandID));
             }
 
             const double baseHeight = computeSDRbarHeight(baseLengthMbp, maxLengthMbp, maxRenderHeight);
@@ -2262,7 +2261,7 @@ void Karyogram::drawStackedMutations(
                 // A record that slipped through with foreign fragments would be
 		// miscolored here, since nothing local to this line checks the record's actual fragment origins.
                 // A circular piece that kept the centromere is a ring chromosome, not ecDNA.
-                drawSingleOriginCircularPiece(cr, *record, columnX + chromosomeWidth / 2.0, centerY, diameter, homeOldStrandID, humanGenome, masterHeader);
+                drawSingleOriginCircularPiece(cr, *record, columnX + chromosomeWidth / 2.0, centerY, diameter, homeOldStrandID, masterHeader);
             }
             else
             {
@@ -2279,7 +2278,7 @@ void Karyogram::drawStackedMutations(
                     roundBottomCap = approxEqual(fragHigher, originalSizeMbp, delTolerance);
                 }
 
-                const std::vector<PaintedSegment> segments = buildPaintedSegments(*record, humanGenome, masterHeader);
+                const std::vector<PaintedSegment> segments = buildPaintedSegments(*record, masterHeader);
 
                 drawPaintedFragment(cr, columnX, columnY, pieceHeight, chromosomeWidth, segments, roundTopCap, roundBottomCap, drawOutline);
             }
@@ -2305,7 +2304,7 @@ void Karyogram::drawStackedMutations(
         }
 
         double barHeight = computeSDRbarHeight(lengthMbp, maxLengthMbp, maxRenderHeight); 	// Determine the height of the aberrant strand
-        const std::vector<PaintedSegment> segments = buildPaintedSegments(*record, humanGenome, masterHeader); // Store all the segments associated with a given data record to be built and drawn
+        const std::vector<PaintedSegment> segments = buildPaintedSegments(*record, masterHeader); // Store all the segments associated with a given data record to be built and drawn
 
         drawPaintedFragment(cr, barX, posY, barHeight, chromosomeWidth, segments);        	// Draw the chromosome with the rearranged fragments
         barX += chromosomeWidth + stackGap;                                			// Adjust the position of the aberrant strand fragment x position
@@ -2327,7 +2326,6 @@ void Karyogram::drawStackedMutations(
 // Function to build the painted segment for one new strand after it has been rearranged in the SDR file
 std::vector<PaintedSegment> Karyogram::buildPaintedSegments(
     const SDRdataRecord& record, 							// Access the data record for the fragment start and end locations
-    bool humanGenome, 									// Check if human genome is passed to adjust centromeres on fragments
     const SDRmasterHeader& masterHeader)						// Access SDR master header for chromosome sizes
 {
 
@@ -2367,7 +2365,7 @@ std::vector<PaintedSegment> Karyogram::buildPaintedSegments(
             double centromereStartBP = 0.0;						// Determine centromere range
             double centromereEndBP = 0.0;
 
-            if (getCentromereForOriginalStrand(fragment.oldStrandID, humanGenome, masterHeader, centromereStartBP, centromereEndBP)) // If original strand has centromere
+            if (getCentromereForOriginalStrand(fragment.oldStrandID, masterHeader, centromereStartBP, centromereEndBP)) // If original strand has centromere
             {
                 const double centromereStartMbp = centromereStartBP / 1000000.0;
                 const double centromereEndMbp = centromereEndBP / 1000000.0;
@@ -2717,7 +2715,6 @@ static std::vector<bool> movedFragmentFlags(const std::vector<SDRfragment>& frag
 std::vector<PaintedSegment> Karyogram::buildDeletionRemainingSegments(
     const SDRdataRecord& record,
     int homeOldStrandID,
-    bool humanGenome,
     const SDRmasterHeader& masterHeader)
 {
     std::vector<PaintedSegment> segments;
@@ -2751,7 +2748,7 @@ std::vector<PaintedSegment> Karyogram::buildDeletionRemainingSegments(
     if (hasPiecesMovedWithinStrand(record.fragments))
     {
         double totalLengthMbp = 0.0;
-        return buildMixedStrandSegmentsWithGaps(record, homeOldStrandID, humanGenome, masterHeader, totalLengthMbp, true);
+        return buildMixedStrandSegmentsWithGaps(record, homeOldStrandID, masterHeader, totalLengthMbp, true);
     }
 
 
@@ -2786,7 +2783,7 @@ std::vector<PaintedSegment> Karyogram::buildDeletionRemainingSegments(
             double centromereStartBP = 0.0;
             double centromereEndBP = 0.0;
 
-            if (getCentromereForOriginalStrand(homeOldStrandID, humanGenome, masterHeader, centromereStartBP, centromereEndBP))
+            if (getCentromereForOriginalStrand(homeOldStrandID, masterHeader, centromereStartBP, centromereEndBP))
             {
                 const double centStartMbp = centromereStartBP / 1000000.0;
                 const double centEndMbp = centromereEndBP / 1000000.0;
@@ -2916,7 +2913,6 @@ std::vector<PaintedSegment> Karyogram::buildDeletionRemainingSegments(
 std::vector<PaintedSegment> Karyogram::buildMixedStrandSegmentsWithGaps(
     const SDRdataRecord& record,
     int homeOldStrandID,
-    bool humanGenome,
     const SDRmasterHeader& masterHeader,
     double& outTotalLengthMbp,								// Total length of chromosome plus the new fragment (can be larger than the original chromosome length)
     bool movedPiecesLayout)								// Single-strand record with pieces moved within the chromosome (see buildDeletionRemainingSegments)
@@ -3189,7 +3185,7 @@ std::vector<PaintedSegment> Karyogram::buildMixedStrandSegmentsWithGaps(
             double centromereStartBP = 0.0;
             double centromereEndBP = 0.0;
 
-            if (getCentromereForOriginalStrand(fragment.oldStrandID, humanGenome, masterHeader, centromereStartBP, centromereEndBP))
+            if (getCentromereForOriginalStrand(fragment.oldStrandID, masterHeader, centromereStartBP, centromereEndBP))
             {
                 const double centromereStartMbp = centromereStartBP / 1000000.0;
                 const double centromereEndMbp = centromereEndBP / 1000000.0;
@@ -3454,7 +3450,6 @@ void Karyogram::drawSingleOriginCircularPiece(
     double centerY,
     double diameter,
     int homeOldStrandID,							// The slot's chromosome, which sets the color and the dashed outline
-    bool humanGenome,								// Human centromere table or generic centromere at 50% of the chromosome length
     const SDRmasterHeader& masterHeader)
 {
     const RGB color = getColorForOriginalStrand(homeOldStrandID, masterHeader);
@@ -3491,7 +3486,7 @@ void Karyogram::drawSingleOriginCircularPiece(
     double centromereStartBP = 0.0;
     double centromereEndBP = 0.0;
 
-    if (ringLengthMbp > 0.0 && getCentromereForOriginalStrand(centromereFragment->oldStrandID, humanGenome, masterHeader, centromereStartBP, centromereEndBP))
+    if (ringLengthMbp > 0.0 && getCentromereForOriginalStrand(centromereFragment->oldStrandID, masterHeader, centromereStartBP, centromereEndBP))
     {
         const double fragLow = std::min(centromereFragment->oldStartPosition, centromereFragment->oldEndPosition);
 
@@ -4463,9 +4458,11 @@ void Karyogram::recordDetailBar(double x, double y, double height, double width,
                     detail.originName = name->second;
                 }
 
-                // Human genome: the file's length of the original chromosome, to scale its GRCh38 cytobands in the zoomed view.
+                // The file's length of the original chromosome, so the zoomed view can scale that chromosome's cytobands to it (only when the
+                // annotation has cytobands for it).
                 const std::size_t sizeIndex = static_cast<std::size_t>(origins[k].strandID);
-                if (detailHumanGenome && detailMasterHeader != nullptr && sizeIndex >= 1 && sizeIndex < detailMasterHeader->intactChromosomeSizes.size())
+                if (detailMasterHeader != nullptr && sizeIndex >= 1 && sizeIndex < detailMasterHeader->intactChromosomeSizes.size()
+                    && activeAnnotation->hasCytobands(chromosomeNameForStrand(origins[k].strandID, detailMasterHeader->intactChromosomeSizes)))
                 {
                     detail.originLengthMbp = detailMasterHeader->intactChromosomeSizes[sizeIndex];
                 }
@@ -4574,7 +4571,7 @@ void Karyogram::recordDetailCircle(const SDRdataRecord& record, double centerX, 
         return;
     }
 
-    const std::vector<PaintedSegment> segments = buildPaintedSegments(record, detailHumanGenome, *detailMasterHeader);
+    const std::vector<PaintedSegment> segments = buildPaintedSegments(record, *detailMasterHeader);
     double lengthMbp = 0.0;
     bool hasCentromere = false;
 

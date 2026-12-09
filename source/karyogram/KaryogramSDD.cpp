@@ -165,7 +165,7 @@ bool Karyogram::generateSDDkaryogram(                                         //
     const std::string& outputFilename,
     KaryogramFormat format)
 {
-    return renderSDDkaryogram(chromosomeSizes, cellCyclePhase, doseOrFluence, incidentParticles, exposures, humanGenome, outputFilename, nullptr, format);
+    return renderSDDkaryogram(chromosomeSizes, cellCyclePhase, doseOrFluence, incidentParticles, exposures, humanGenome ? humanGenomeAnnotation() : GenomeAnnotation(), outputFilename, nullptr, format);
 }
 
 
@@ -179,7 +179,7 @@ bool Karyogram::generateSDDkaryogram(                                         //
     std::vector<unsigned char>& imageBytes,
     KaryogramFormat format)
 {
-    return renderSDDkaryogram(chromosomeSizes, cellCyclePhase, doseOrFluence, incidentParticles, exposures, humanGenome, std::string(), &imageBytes, format);
+    return renderSDDkaryogram(chromosomeSizes, cellCyclePhase, doseOrFluence, incidentParticles, exposures, humanGenome ? humanGenomeAnnotation() : GenomeAnnotation(), std::string(), &imageBytes, format);
 }
 
 
@@ -189,7 +189,7 @@ bool Karyogram::renderSDDkaryogram(                                           //
     const std::vector<double>& doseOrFluence,                              // Accesses the SDD dose or fluence listed in the header
     const std::vector<int>& incidentParticles,                             // Accesses the SDD incident particles in the header
     const std::vector<Exposure>& exposures,                                // Accesses the damage locations associated with each chromosome in a given exposure.
-    bool humanGenome,                                                      // Boolean to determine if karyogram should be drawn with human centromere ranges or generic centromere locations for non-human genomes.
+    const GenomeAnnotation& annotation,                                    // Centromeres and cytobands to draw; empty: generic centromeres at 49-51% of each chromosome, no cytobands.
     const std::string& outputFilename,                                     // Outputs the image to the outputFilename (when imageBytes is null).
     std::vector<unsigned char>* imageBytes,                                // If non-null, receives the image in memory instead.
     KaryogramFormat format)                                                // PNG or SVG.
@@ -216,8 +216,8 @@ bool Karyogram::renderSDDkaryogram(                                           //
     //const int homologousSetSize = (chromosomeCount - 2) / 2;             // Store number of homologs for DSB drawing
 
     // Generic metacentric chromosomes similar to MEDRAS-MC
-    const double genericCentromereStart = 0.49;                            // In case non-human chromosomes specified, draw generic centromere regions
-    const double genericCentromereEnd = 0.51;                              // Will be replaced later if human genome is specified with actual centromere positions.
+    const double genericCentromereStart = 0.49;                            // Generic centromere regions, used for every chromosome the annotation has no centromere for
+    const double genericCentromereEnd = 0.51;
 
     if (chromosomeSizes.size() !=                                          // Check that the vector contains the expected number of chromosome sizes.
         static_cast<size_t>(chromosomeCount + 1))
@@ -349,33 +349,8 @@ bool Karyogram::renderSDDkaryogram(                                           //
             double centromereStart = genericCentromereStart;
             double centromereEnd = genericCentromereEnd;
 
-            // Adjust centromere locations to the ones listed at the start if a humanGenome specified.
-            if (humanGenome)
-            {
-                int humanChromosomeID = static_cast<int>(firstIndex);
-
-                if (chromosomeCount == 24)
-                {
-                    if (firstIndex == 23)                                  // When chromosome sizes index 23 is reached, associate that with the Y chromosome
-                    {
-                        humanChromosomeID = 45;   // Y
-                    }
-                    else if (firstIndex == 24)                             // When chromosome sizes index 24 is reached, associate that with the X chromosome.
-                    {
-                        humanChromosomeID = 46;   // X
-                    }
-                }
-
-
-                const CentromerePosition* centromere = getHumanCentromere(humanChromosomeID);       // Get corresponding centromere positions per chromosome ID
-
-                if (centromere != nullptr)
-                {
-                    // Centromere as a fraction of the GRCh38 chromosome: scaled proportionally, it sits at the same fraction of the file's chromosome.
-                    centromereStart = static_cast<double>(centromere->start) / static_cast<double>(centromere->length);
-                    centromereEnd = static_cast<double>(centromere->end) / static_cast<double>(centromere->length);
-                }
-            }
+            // Replace them with the annotation's centromere for this chromosome, if it has one (kept as a fraction, so it scales to the file's size).
+            annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(firstIndex), chromosomeSizes), centromereStart, centromereEnd);
 
 
             // ------------------------------------------------
@@ -450,20 +425,12 @@ bool Karyogram::renderSDDkaryogram(                                           //
 
             double secondCentromereEnd = genericCentromereEnd;
 
-            // If human centromeres, get the positions corresponding to the correct ID.
-            if (humanGenome)
+            // Replace them with the annotation's centromere for this chromosome, if it has one: the same fraction for both homologs, so it
+            // scales proportionally to each homolog's size.
+            if (annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(firstIndex), chromosomeSizes), firstCentromereStart, firstCentromereEnd))
             {
-                const CentromerePosition* centromere = getHumanCentromere(i + 1);
-
-                if(centromere != nullptr)
-                {
-                    // Centromere as a fraction of the GRCh38 chromosome, the same for both homologs: scaled proportionally to each homolog's size.
-                    firstCentromereStart = static_cast<double>(centromere->start) / static_cast<double>(centromere->length);
-                    firstCentromereEnd = static_cast<double>(centromere->end) / static_cast<double>(centromere->length);
-                    secondCentromereStart = firstCentromereStart;
-                    secondCentromereEnd = firstCentromereEnd;
-                }
-
+                secondCentromereStart = firstCentromereStart;
+                secondCentromereEnd = firstCentromereEnd;
             }
 
 
@@ -583,35 +550,14 @@ bool Karyogram::renderSDDkaryogram(                                           //
     const size_t xIndex = static_cast<size_t>(chromosomeCount);            // Determining the index of the X chromosome
     const size_t yIndex = static_cast<size_t>(chromosomeCount - 1);        // Determining the index of the Y chromosome
 
-    // Set the centromere locations to the generic positions, replaced if user passed the '-kh' (human) option.
+    // Set the centromere locations to the generic positions, replaced by the annotation's X and Y centromeres when it has them.
     double xCentromereStart = genericCentromereStart;
     double xCentromereEnd = genericCentromereEnd;
     double yCentromereStart = genericCentromereStart;
     double yCentromereEnd = genericCentromereEnd;
 
-    if (humanGenome)                                                       // If user specified a human genome '-kh'
-    {
-        int xHumanID = 46;
-        int yHumanID = 45;
-
-        // Get the base pair locations of the centromeres for the X and Y chromosomes
-        const CentromerePosition* xCentromere = getHumanCentromere(xHumanID);
-        const CentromerePosition* yCentromere = getHumanCentromere(yHumanID);
-
-        if (xCentromere != nullptr)
-        {
-            // Centromere as a fraction of the GRCh38 X, scaled proportionally to the file's X
-            xCentromereStart = static_cast<double>(xCentromere->start) / static_cast<double>(xCentromere->length);
-            xCentromereEnd = static_cast<double>(xCentromere->end) / static_cast<double>(xCentromere->length);
-        }
-
-        if (yCentromere != nullptr)
-        {
-            // Centromere as a fraction of the GRCh38 Y, scaled proportionally to the file's Y
-            yCentromereStart = static_cast<double>(yCentromere->start) / static_cast<double>(yCentromere->length);
-            yCentromereEnd = static_cast<double>(yCentromere->end) / static_cast<double>(yCentromere->length);
-        }
-    }
+    annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(xIndex), chromosomeSizes), xCentromereStart, xCentromereEnd);
+    annotation.centromereFractions(chromosomeNameForStrand(static_cast<int>(yIndex), chromosomeSizes), yCentromereStart, yCentromereEnd);
 
     // Scale the X and Y chromosome heights relative to the largest chromosome.
     double xHeight = (chromosomeSizes[xIndex] / maxBP) * maxRenderHeight;
@@ -822,7 +768,8 @@ bool Karyogram::renderSDDkaryogram(                                           //
         segment.g = geometry.color.g;
         segment.b = geometry.color.b;
         segment.secondHomolog = geometry.secondHomolog;
-        segment.originLengthMbp = humanGenome ? sizeMbp : -1.0;           // Human genome: the zoomed view draws GRCh38 cytobands scaled to this length
+        segment.originLengthMbp = annotation.hasCytobands(chromosomeNameForStrand(geometry.chromosomeNumber, chromosomeSizes))
+            ? sizeMbp : -1.0;                                              // The zoomed view scales this chromosome's cytobands to this length
 
         if (geometry.centromereEnd > geometry.centromereStart)
         {

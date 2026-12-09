@@ -8,6 +8,7 @@
 #include <utility>
 #include <map>
 #include <set>
+#include <algorithm>
 
 #include "SDDtypes.h"
 #include "SDRtypes.h"
@@ -56,16 +57,16 @@ enum class KaryogramFormat                      // Image format for karyogram ou
 };
 
 
-struct CentromerePosition                       // Map the centromere start and end positions to the corresponding chromosome for the human genome alone.
+struct CentromerePosition                       // Centromere start and end positions of one chromosome, with the length of the chromosome they were measured on.
 {
     std::string chromosome;                     // 1-22, X, Y
     long long start;                            // Start position in base pairs
     long long end;                              // End position in base pairs
-    long long length;                           // Length of the whole GRCh38 chromosome in base pairs, to scale the centromere to the file's chromosome size
+    long long length;                           // Length of the whole reference chromosome in base pairs, to scale the centromere to the file's chromosome size
 
 };
 
-struct CytobandPosition                         // One GRCh38 cytoband, for the cytoband strip of the zoomed homolog view (human genome only).
+struct CytobandPosition                         // One cytoband, for the cytoband strip of the zoomed homolog view; acen bands also give the centromere.
 {
     std::string chromosome;                     // 1-22, X, Y
     long long start;                            // Start position in base pairs
@@ -74,7 +75,67 @@ struct CytobandPosition                         // One GRCh38 cytoband, for the 
     std::string stain;                          // Giemsa stain: gneg, gpos25, gpos50, gpos75, gpos100, acen, gvar or stalk
 };
 
-extern const std::vector<CytobandPosition> humanCytobands;     // GRCh38 cytobands of chromosomes 1-22, X and Y, from the p-arm end (KaryogramLayout.cpp)
+struct GenomeAnnotation                         // Centromeres and cytobands of a genome, per chromosome name ("1", "2", ..., "X", "Y"), used to draw karyograms.
+{                                               // Empty (the default): every chromosome gets a generic centromere at 49-51% of its length and no cytobands.
+    std::map<std::string, CentromerePosition> centromeres;              // Centromere span and the chromosome length it was measured on
+    std::map<std::string, std::vector<CytobandPosition>> cytobands;     // Bands from the p-arm end, for the zoomed homolog view only
+
+    // Sets startFraction and endFraction to the chromosome's centromere as fractions of its length, so it scales to the chromosome size
+    // given in the SDD/SDR file. Returns false and leaves both untouched when there is no usable centromere for that chromosome.
+    bool centromereFractions(const std::string& chromosome, double& startFraction, double& endFraction) const
+    {
+        const auto found = centromeres.find(chromosome);
+        if (found == centromeres.end() || found->second.length <= 0 || found->second.end <= found->second.start)
+        {
+            return false;
+        }
+        startFraction = static_cast<double>(found->second.start) / static_cast<double>(found->second.length);
+        endFraction = static_cast<double>(found->second.end) / static_cast<double>(found->second.length);
+        return true;
+    }
+
+    // Gives every chromosome that has cytobands but no centromere yet the centromere of its acen bands: from the start of its first acen band
+    // to the end of its last one, measured on a chromosome as long as the end of its last band. Alters only centromeres; chromosomes without
+    // acen bands are left without one (they get the generic centromere).
+    void centromeresFromAcenBands()
+    {
+        for (const auto& [chromosome, bands] : cytobands)
+        {
+            if (centromeres.count(chromosome) > 0)
+            {
+                continue;
+            }
+
+            CentromerePosition centromere{chromosome, -1, -1, 0};
+
+            for (const CytobandPosition& band : bands)
+            {
+                centromere.length = std::max(centromere.length, band.end);
+
+                if (band.stain == "acen")
+                {
+                    centromere.start = (centromere.start < 0) ? band.start : std::min(centromere.start, band.start);
+                    centromere.end = std::max(centromere.end, band.end);
+                }
+            }
+
+            if (centromere.start >= 0 && centromere.end > centromere.start)
+            {
+                centromeres[chromosome] = centromere;
+            }
+        }
+    }
+
+    // True when the zoomed homolog view can draw cytobands beside this chromosome.
+    bool hasCytobands(const std::string& chromosome) const
+    {
+        const auto found = cytobands.find(chromosome);
+        return found != cytobands.end() && !found->second.empty();
+    }
+};
+
+// The built-in T2T-CHM13v2.0 cytobands (humanCytobands in KaryogramLayout.cpp), with centromeres from their acen bands, drawn when the user passes -kh.
+const GenomeAnnotation& humanGenomeAnnotation();
 
 // Traces (does not stroke or fill) the outline of a karyogram chromosome bar: a capsule width x height at x, y with a centromere notch on
 // both sides at each height in pinchCentersY, ends rounded or flat. Defined in KaryogramLayout.cpp.
@@ -112,7 +173,7 @@ public:
 	const std::vector<double>& doseOrFluence,	// Look at SDD header for dose or fluence to be summarized in Karyogram.
 	const std::vector<int>& incidentParticles,	// Look at SDD header for 'Incident Particles' to be summarized in karyogram.
 	const std::vector<Exposure>& exposures,		// Loop through Exposures object to label chromosome IDs onto the karyogram
-	bool humanGenome,				// Check if the user passed -kh (human) or -ko (other) on the command line. if humanGenome = true, adjust the centromere locations. If humanGenome = false, use generic centromere locations.
+	bool humanGenome,				// -kh (true): T2T-CHM13v2.0 centromeres, and cytobands in the zoomed view. -ko (false): generic centromeres at 49-51% of each chromosome, no cytobands.
         const std::string& outputFilename,		// Specify generic output file name combining the input file prefix with the suffix "_karyogram.png"
         KaryogramFormat format = KaryogramFormat::PNG	// File format: PNG by default, or SVG (vector image, e.g. for "_karyogram.svg").
     );
@@ -120,7 +181,7 @@ public:
     bool generateSDRkaryogram(				// Function to generate the karyogram of the rearrangements in an SDR file
 	const SDRmasterHeader& masterHeader,		// One master header per SDR file containing most importantly the sizes of the original chromosomes before mutations
 	const SDRsubHeader& subHeader,			// One subheader per cell in the SDR file, iterate through each subheader for each cell
-	bool humanGenome,				// Check if user specified human genome to adjust centromere positions on karyogram
+	bool humanGenome,				// -kh (true): T2T-CHM13v2.0 centromeres and cytobands. -ko (false): generic centromeres, no cytobands.
 	const std::string& outputFilename,		// Output file names for the summary file and the karyogram drawing.
 	KaryogramFormat format = KaryogramFormat::PNG	// File format: PNG by default, or SVG (vector image).
     );
@@ -168,7 +229,7 @@ private:
     double detailMbpPerPixel = 0.0;				// Karyogram scale, for bars whose segments carry no positions
     std::vector<SDRindelEvent> detailIndels;		// Indels of the cell being drawn: never drawn on the karyogram, marked in the zoomed view
     const SDRmasterHeader* detailMasterHeader = nullptr;	// Header of the cell being drawn, for chromosome sizes
-    bool detailHumanGenome = true;
+    const GenomeAnnotation* activeAnnotation = nullptr;	// Centromeres and cytobands of the karyogram being drawn, set at the start of each render
     std::set<int> emptySlotStrandIDs;			// SDR original strands whose slot is drawn empty (all of their material sits in other slots), see KaryogramLabelRegion
     std::map<int, std::string> detailStrandNames;		// Original strand ID -> its homolog's name, e.g. "Chromosome 5, homolog 2"
 
@@ -187,8 +248,8 @@ private:
     void drawChromosomeLabel(cairo_t* cr, const std::string& label, double x, double y, const std::vector<int>& oldStrandIDs);
 
     // Shared drawing code behind both overloads. Writes to outputFilename when imageBytes is null, otherwise encodes the image into imageBytes, in the given format.
-    bool renderSDDkaryogram(const std::vector<double>& chromosomeSizes, const std::vector<double>& cellCyclePhase, const std::vector<double>& doseOrFluence, const std::vector<int>& incidentParticles, const std::vector<Exposure>& exposures, bool humanGenome, const std::string& outputFilename, std::vector<unsigned char>* imageBytes, KaryogramFormat format);
-    bool renderSDRkaryogram(const SDRmasterHeader& masterHeader, const SDRsubHeader& subHeader, bool humanGenome, const std::string& outputFilename, std::vector<unsigned char>* imageBytes, KaryogramFormat format);
+    bool renderSDDkaryogram(const std::vector<double>& chromosomeSizes, const std::vector<double>& cellCyclePhase, const std::vector<double>& doseOrFluence, const std::vector<int>& incidentParticles, const std::vector<Exposure>& exposures, const GenomeAnnotation& annotation, const std::string& outputFilename, std::vector<unsigned char>* imageBytes, KaryogramFormat format);
+    bool renderSDRkaryogram(const SDRmasterHeader& masterHeader, const SDRsubHeader& subHeader, const GenomeAnnotation& annotation, const std::string& outputFilename, std::vector<unsigned char>* imageBytes, KaryogramFormat format);
     // Creates the drawing surface: an image (pixel) surface for PNG, or an SVG surface that writes vector output to outputFilename or streams it into imageBytes.
     cairo_surface_t* createKaryogramSurface(int width, int height, const std::string& outputFilename, std::vector<unsigned char>* imageBytes, KaryogramFormat format);
     // Finishes the image: encodes the PNG to the file or buffer, or completes the SVG document.
@@ -204,10 +265,10 @@ private:
     bool isSecondHomologStrand(int oldStrandID, const SDRmasterHeader& masterHeader);
 
     // Helper functions to build the mutated segments onto the original chromosome strands, adjusting the color depending on the origin of the mutation, or white for deletions
-    std::vector<PaintedSegment> buildPaintedSegments(const SDRdataRecord& record, bool humanGenome, const SDRmasterHeader& masterHeader);
-    std::vector<PaintedSegment> buildDeletionRemainingSegments(const SDRdataRecord& record, int homeOldStrandID, bool humanGenome, const SDRmasterHeader& masterHeader);
+    std::vector<PaintedSegment> buildPaintedSegments(const SDRdataRecord& record, const SDRmasterHeader& masterHeader);
+    std::vector<PaintedSegment> buildDeletionRemainingSegments(const SDRdataRecord& record, int homeOldStrandID, const SDRmasterHeader& masterHeader);
     // movedPiecesLayout: single-strand record with pieces moved within the chromosome, see buildDeletionRemainingSegments
-    std::vector<PaintedSegment> buildMixedStrandSegmentsWithGaps(const SDRdataRecord& record, int homeOldStrandID, bool humanGenome, const SDRmasterHeader& masterHeader, double& outTotalLengthMbp, bool movedPiecesLayout = false);
+    std::vector<PaintedSegment> buildMixedStrandSegmentsWithGaps(const SDRdataRecord& record, int homeOldStrandID, const SDRmasterHeader& masterHeader, double& outTotalLengthMbp, bool movedPiecesLayout = false);
 
     // The main draw chromosome function, accounting for individual chromosome sizes and centromere ranges and locations.
     void drawChromosome(cairo_t* cr, double x, double y, double height, double width, RGB color, double centromereStart, double centromereEnd, bool dashedOutline = false);
@@ -218,7 +279,7 @@ private:
     void drawPaintedFragment(cairo_t* cr, double x, double y, double height, double width, const std::vector<PaintedSegment>& segments, bool roundTopCap = true, bool roundBottomCap = true, bool drawOutline = true);
     std::vector<PaintedSegment> applyMinimumSegmentHeight(const std::vector<PaintedSegment>& segments, double height, double minPixels);	// Keeps tiny segments at least minPixels tall
     // Function to help stack mutated segments onto original intact chromosomes with their original colors, determines positioning of the mutated segments and deleted segments
-    void drawStackedMutations(cairo_t* cr, const std::vector<const SDRdataRecord*>& records, double slotCenterX, double posY, double chromosomeWidth, double maxLengthMbp, double maxRenderHeight, bool humanGenome, const SDRmasterHeader& masterHeader, int homeOldStrandID);
+    void drawStackedMutations(cairo_t* cr, const std::vector<const SDRdataRecord*>& records, double slotCenterX, double posY, double chromosomeWidth, double maxLengthMbp, double maxRenderHeight, const SDRmasterHeader& masterHeader, int homeOldStrandID);
 
     // Use to obtain the stored single- and double-strand break locations in each exposure and determine their coordinates on the Karyogram.
     std::vector<DamageLocation> getDoubleStrandBreaks(const std::vector<Exposure>& exposures);
@@ -240,13 +301,15 @@ private:
     void drawPieChartFragment(cairo_t* cr, double centerX, double centerY, double diameter, const std::vector<std::pair<RGB, double>>& wedges);
     void drawRingFragment(cairo_t* cr, double centerX, double centerY, double outerDiameter, RGB color, double centromereStartFraction, double centromereEndFraction, bool dashedOutline = false);
     // Draw a circular piece of a single chromosome: a ring (with centromere) if any of its fragments carries a centromere, otherwise ecDNA.
-    void drawSingleOriginCircularPiece(cairo_t* cr, const SDRdataRecord& record, double centerX, double centerY, double diameter, int homeOldStrandID, bool humanGenome, const SDRmasterHeader& masterHeader);
+    void drawSingleOriginCircularPiece(cairo_t* cr, const SDRdataRecord& record, double centerX, double centerY, double diameter, int homeOldStrandID, const SDRmasterHeader& masterHeader);
     // Draw the inner circle on ecDNA fragments to resemble a ring fragment.
     void drawCircularFragmentInnerRing(cairo_t* cr, double centerX, double centerY, double outerDiameter);
 
     // Returns a chromosome's corresponding centromere start and end locations to draw the centromere ellipse on the karyogram.
-    const CentromerePosition* getHumanCentromere(int chromosomeID);
-    bool getCentromereForOriginalStrand(int oldStrandID, bool humanGenome, const SDRmasterHeader& masterHeader, double&centromereStartBP, double& centromereEndBP);			// Check if original strand has centromere in the given range
+    // Name of the chromosome an original strand (SDR) or chromosome size entry (SDD) belongs to, e.g. "5", "X" or "Y", from the order of the file's
+    // chromosome sizes (non-homologous, adjacent or split homologs; Y and X always last). Both homologs of chromosome 5 return "5".
+    std::string chromosomeNameForStrand(int strandID, const std::vector<double>& chromosomeSizes);
+    bool getCentromereForOriginalStrand(int oldStrandID, const SDRmasterHeader& masterHeader, double&centromereStartBP, double& centromereEndBP);			// Check if original strand has centromere in the given range
 
     // Helper functions to modify the chromosome heights and widths to adjust for mutated content being carried over into this slot.
     double computeSDRbarHeight(double lengthMbp, double maxLengthMbp, double maxRenderHeight);

@@ -120,17 +120,18 @@ namespace
     // Write the clickable homologs of one karyogram as a JavaScript array for the zoomed homolog view: per slot its title, whether its pieces are
     // sister chromatids (SDD replicated homolog) and its pieces, each piece
     // with its clickable area on the karyogram and its segments, chevrons, arrows, boundary styles and indel markers in Mbp along the piece.
-    // The GRCh38 cytobands (humanCytobands in KaryogramLayout.cpp) as a JavaScript object for the cytoband strip of the zoomed homolog view:
-    // per chromosome one "band:end bp:stain" list from the p-arm end, each band starting where the previous one ends. Stain codes: 0 gneg,
-    // 1-4 gpos25/50/75/100, a acen, v gvar, s stalk. Written into the viewer only when a karyogram was drawn as a human genome.
-    std::string cytobandsJs()
+    // Writes the annotation's cytobands as a JavaScript object for the cytoband strip of the zoomed homolog view: per chromosome one
+    // "band:end bp:stain" list from the p-arm end, each band starting where the previous one ends. Stain codes: 0 gneg, 1-4 gpos25/50/75/100,
+    // a acen, v gvar, s stalk. Written into the viewer only when the annotation has cytobands for a drawn chromosome.
+    std::string cytobandsJs(const GenomeAnnotation& annotation)
     {
         const std::map<std::string, std::string> stainCodes = {
             {"gneg", "0"}, {"gpos25", "1"}, {"gpos50", "2"}, {"gpos75", "3"}, {"gpos100", "4"}, {"acen", "a"}, {"gvar", "v"}, {"stalk", "s"} };
         std::string js = "{";
         std::string chromosome;
 
-        for (const CytobandPosition& band : humanCytobands)
+        for (const auto& [name, bands] : annotation.cytobands)
+        for (const CytobandPosition& band : bands)
         {
             if (band.chromosome != chromosome)
             {
@@ -149,16 +150,11 @@ namespace
         return js + (chromosome.empty() ? "}" : "\"}");
     }
 
-    // Switch for the cytoband strips of the zoomed homolog view. While false, no band table is written into the viewer, so the zoomed
-    // view (on screen and in its PNG/SVG downloads) is laid out and drawn exactly as without cytobands; the drawing code is kept and
-    // comes back by setting this to true.
-    constexpr bool showCytobands = false;
-
-    // True when cytobands are switched on and any homolog of the karyograms carries chromosome lengths for them (karyograms drawn as a
-    // human genome).
-    bool anyCytobands(const std::vector<KaryogramImage>& images)
+    // True when an annotation with cytobands was given and any homolog of the karyograms carries a chromosome length for them (set only for
+    // chromosomes the annotation has cytobands for). Without them no band table is written, and the zoomed view is drawn without strips.
+    bool anyCytobands(const std::vector<KaryogramImage>& images, const GenomeAnnotation* annotation)
     {
-        if (!showCytobands)
+        if (annotation == nullptr || annotation->cytobands.empty())
         {
             return false;
         }
@@ -302,7 +298,8 @@ namespace
 bool writeKaryogramViewer(
     const std::vector<KaryogramImage>& images,
     const std::string& title,
-    const std::filesystem::path& htmlPath)
+    const std::filesystem::path& htmlPath,
+    const GenomeAnnotation* annotation)
 {
     if (images.empty())
     {
@@ -457,7 +454,7 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
     // ------------------------------------------
     // Each image is embedded as a base64 data: URL so the HTML file works on its own, with no other files or server.
     // The SVG is shown and both formats are kept for the download buttons.
-    html << "<script>\nconst TITLE = " << jsString(title) << ";\nconst CYTOBANDS = " << (anyCytobands(images) ? cytobandsJs() : std::string("null"))
+    html << "<script>\nconst TITLE = " << jsString(title) << ";\nconst CYTOBANDS = " << (anyCytobands(images, annotation) ? cytobandsJs(*annotation) : std::string("null"))
          << ";\nconst karyograms = [\n";
 
     for (const KaryogramImage& image : images)
@@ -1245,12 +1242,12 @@ function drawDetailPiece(svg, piece, x, h, sister) {
 
 
 // ------------------------------------------------------------
-// Cytobands (human genome only): a band-only chromosome to the right of each piece in the zoomed view
+// Cytobands (only when the karyograms were drawn with cytobands, e.g. -kh): a band-only chromosome to the right of each piece in the zoomed view
 // ------------------------------------------------------------
 const D_BAND_W = 20, D_BAND_GAP = 18, D_BAND_ROOM = D_BAND_GAP + D_BAND_W + 72;   // Strip, its gap from the piece, and room for band names
 const BAND_FILL = { 0: '#ffffff', 1: '#d9d9d9', 2: '#a6a6a6', 3: '#6e6e6e', 4: '#1a1a1a', a: '#c0504d', v: '#c9d7ee', s: '#c9d7ee' };
 let bandTable = null;
-// GRCh38 bands per chromosome ("1".."22", "X", "Y") in Mbp, parsed once from CYTOBANDS; each list also has its chromosome length.
+// Bands per chromosome ("1".."22", "X", "Y") in Mbp, parsed once from CYTOBANDS; each list also has its chromosome length.
 function cytobands() {
   if (!CYTOBANDS) return null;
   if (!bandTable) {
@@ -1269,11 +1266,11 @@ function cytobands() {
   }
   return bandTable;
 }
-// True when the open homolog carries chromosome lengths for cytobands, i.e. its karyogram was drawn as a human genome.
+// True when the open homolog carries chromosome lengths for cytobands, i.e. its karyogram was drawn with cytobands.
 function slotHasBands(slot) { return !!cytobands() && slot.pieces.some((p) => !p.circular && p.segs.some((s) => s[11] > 0)); }
 function bandKey(name) { const m = /^Chromosome (\w+)/.exec(name || ''); return m ? m[1] : null; }
 
-// Draws the cytoband strip of a piece at x: for every stretch, the GRCh38 bands of the place it came from, scaled to the file's length of
+// Draws the cytoband strip of a piece at x: for every stretch, the bands of the place it came from, scaled to the file's length of
 // that chromosome (reversed for an inverted stretch, the other chromosome's bands for a translocated one). White gaps stay blank, a black
 // line marks each breakpoint where the strip stops following one continuous stretch, and band names are written to its right once a band
 // is tall enough. Alters the SVG only.
@@ -1292,7 +1289,7 @@ function drawBandStrip(svg, piece, x, h, slotTitle) {
   for (const s of piece.segs) {
     const ref = table[bandKey(s[10] || slotTitle)];
     if (s[3] || !(s[11] > 0) || !ref) continue;
-    // Original span of the stretch on the file's chromosome, then on GRCh38 (scaled by GRCh38 length / file length).
+    // Original span of the stretch on the file's chromosome, then on the band table's chromosome (scaled by band table length / file length).
     const o0 = s[8] >= 0 ? s[8] : s[0], o1 = s[8] >= 0 ? s[9] : s[1], k = ref.len / s[11], r0 = o0 * k, r1 = o1 * k, rev = !!s[4];
     if (r1 <= r0 || !(y(s[1]) >= -far && y(s[0]) <= h + far)) continue;
     const toPiece = (v) => rev ? s[1] - (v - r0) / (r1 - r0) * (s[1] - s[0]) : s[0] + (v - r0) / (r1 - r0) * (s[1] - s[0]);
