@@ -1188,6 +1188,14 @@ namespace
         return (number >= 1) ? std::to_string(number) : std::string();
     }
 
+    // True when a row has a Giemsa stain (gneg, acen, ...) in the column after the band name, as every row of a cytoband file does and no
+    // row of a centromere file does. Used to tell the two kinds of file apart.
+    bool hasGiemsaStain(const AnnotationRow& row)
+    {
+        static const std::set<std::string> stains = {"gneg", "gpos25", "gpos50", "gpos75", "gpos100", "acen", "gvar", "stalk"};
+        return row.rest.size() >= 2 && stains.count(row.rest[1]) > 0;
+    }
+
     // Reads every usable row of a centromere or cytoband file into rows. Skips empty lines, '#' lines, UCSC "track"/"browser" lines, a header
     // row and contigs other than numbered chromosomes, X and Y. A malformed row after the first data row is reported and skipped.
     // Returns false (with an ERROR printed) when the file cannot be opened or has no usable row.
@@ -1199,6 +1207,18 @@ namespace
         {
             std::cerr << "ERROR: Could not open the " << kind << " file " << path << "\n";
             return false;
+        }
+
+        if (file.peek() == 0x1f)                                                             // gzip files start with the bytes 1f 8b
+        {
+            file.get();
+            if (file.peek() == 0x8b)
+            {
+                std::cerr << "ERROR: The " << kind << " file " << path << " is gzip-compressed. Unzip it first (e.g. gunzip " << path
+                          << ") and give the .txt file.\n";
+                return false;
+            }
+            file.seekg(0);
         }
 
         std::string line;
@@ -1313,6 +1333,14 @@ bool loadCentromereFile(
         return false;
     }
 
+    // A cytoband file given as a centromere file would merge all of a chromosome's bands into one span: refuse it when most rows have stains.
+    const std::size_t stainedRows = static_cast<std::size_t>(std::count_if(rows.begin(), rows.end(), hasGiemsaStain));
+    if (2 * stainedRows > rows.size())
+    {
+        std::cerr << "ERROR: Expected a centromere file, but the file given is a cytoband file (" << path << ").\n";
+        return false;
+    }
+
     for (const AnnotationRow& row : rows)
     {
         const auto found = annotation.centromeres.find(row.chromosome);
@@ -1344,6 +1372,13 @@ bool loadCytobandFile(
 
     if (!readAnnotationRows(path, "cytoband", rows))
     {
+        return false;
+    }
+
+    // A centromere file has no band names or Giemsa stains: refuse it as a cytoband file when no row has a stain.
+    if (std::none_of(rows.begin(), rows.end(), hasGiemsaStain))
+    {
+        std::cerr << "ERROR: Expected a cytoband file, but the file given is a centromere file (" << path << ").\n";
         return false;
     }
 

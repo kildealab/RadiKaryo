@@ -2,6 +2,7 @@
 #include <fstream>
 #include <filesystem>
 #include <algorithm>
+#include <cctype>
 #include <functional>
 #include <vector>
 #include <utility>
@@ -199,6 +200,40 @@ namespace
         {
             std::cerr << "ERROR: Unknown command-line option: " << arg << "\n";
         }
+    }
+
+    // Tells from its first lines whether a file is an SDD or an SDR file: "sdd" or "sdr" when it clearly is one (an "SDD Version" or
+    // "SDR Version" first line, or SDR "***subheader" / SDD "***EndOfHeader***" markers), or empty when it cannot tell (left to the parsers).
+    // Reads at most the first 200 lines; changes nothing.
+    std::string detectInputKind(const std::string& path)
+    {
+        std::ifstream file(path);
+        std::string line;
+
+        for (int lineNumber = 0; lineNumber < 200 && std::getline(file, line); ++lineNumber)
+        {
+            std::string lower = line;
+            std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            const std::size_t first = lower.find_first_not_of(" \t\r\xEF\xBB\xBF");
+
+            if (first == std::string::npos)
+            {
+                continue;
+            }
+
+            if (lower.compare(first, 11, "sdd version") == 0 || lower.find("***endofheader***") != std::string::npos)
+            {
+                return "sdd";
+            }
+
+            if (lower.compare(first, 11, "sdr version") == 0 || lower.find("***subheader") != std::string::npos
+                || lower.find("***end of master header***") != std::string::npos)
+            {
+                return "sdr";
+            }
+        }
+
+        return std::string();
     }
 
     // Reads the command line into commandLine. The order is fixed:
@@ -763,6 +798,18 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
     std::cout << RADIKARYO_VERSION_TEXT << "\n";				// Line right under the banner, so logs show which version produced the outputs
 
     const std::string filename = commandLine.filename;
+
+    // The input must be the kind the user chose with --sdd/--sdr: say so plainly instead of failing later with a parsing error.
+    const std::string inputKind = (filename == "-") ? std::string() : detectInputKind(filename);
+    const std::string chosenKind = commandLine.sdrInput ? "sdr" : "sdd";
+
+    if (!inputKind.empty() && inputKind != chosenKind)
+    {
+        std::cerr << "ERROR: Expected an " << (chosenKind == "sdr" ? "SDR" : "SDD") << " file, but the file given is an "
+                  << (inputKind == "sdr" ? "SDR" : "SDD") << " file (" << filename << ").\n";
+        return 1;
+    }
+
     const bool drawKaryogram = commandLine.drawKaryogram;
     const std::string genomeType = commandLine.genomeType;
 

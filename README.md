@@ -74,6 +74,8 @@ e.g. `./radikaryo --version`.
 `-ku` must be followed right away by exactly one of `--centromere <file>` or `--cytoband <file>`.
 Arguments in the wrong order stop with an `ERROR:` line saying where they go, for example `--save-png must come before the output directory`.
 Mistyped or old-style options (`-sdr`, `--karyogram human`, `-k`, a file name without `--sdd`/`--sdr`) stop with an `ERROR:` line saying what to type instead.
+A file that does not match the option it was given with (an SDD file after `--sdr`, a cytoband file after `--centromere`, and so on) stops with
+an `ERROR:` line such as `Expected an SDR file, but the file given is an SDD file.` RadiKaryo never guesses the file type from its contents.
 
 Examples:
 

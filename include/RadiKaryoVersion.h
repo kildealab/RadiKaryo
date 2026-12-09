@@ -8,7 +8,7 @@
 namespace radikaryo
 {
 
-inline constexpr const char* RADIKARYO_VERSION_TEXT = "RadiKaryo v" RADIKARYO_VERSION;	// "RadiKaryo v1.5"
+inline constexpr const char* RADIKARYO_VERSION_TEXT = "RadiKaryo v" RADIKARYO_VERSION;	// "RadiKaryo v1.6"
 
 } // namespace radikaryo
 
