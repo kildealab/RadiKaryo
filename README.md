@@ -1,14 +1,11 @@
-# RadiKaryo v1.5 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
+# RadiKaryo v1.6 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
 
-<p align = "center">
-<img src="images/ascii-art-text.png" alt="Ascii art of RadiKaryo"><br>
-</p>
 
 Writing a C++ toolkit capable of parsing the Standard for DNA Damage<sup><a id="cite-1" href="#ref-1">[1]</a></sup> (SDD) file header and data fields,
 the Standard for DNA Repair<sup><a id="cite-2" href="#ref-2">[2]</a></sup> (SDR) header and data fields, and drawing the cairo-based karyogram visualizations
 of the associated damages and mutations. 
 
-**RadiKaryo v1.5 is compatible with SDD version 1.0 and SDR version 2.2.**
+**RadiKaryo v1.6 is compatible with SDD version 1.0 and SDR version 2.2.**
 
 This package is now capable of summarizing the SDD header fields and data fields into a single summary file. It can also optionally plot a 
 karyogram of the double-strand break and single-strand break locations onto the chromosomes the user passes in the SDD file header. 
@@ -55,8 +52,8 @@ make clean  # removes build artifacts
 5. To run RadiKaryo and generate a summary of either the SDD or SDR file, type in the command line 
 
 ```
-./radikaryo --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
-./radikaryo --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
+./radikaryo --sdd <SDD file> [-kh|-ko|-ku --centromere|--cytoband <file> [--save-png] [--save-svg] [--save-zip]] [<output directory>]
+./radikaryo --sdr <SDR file> [-kh|-ko|-ku --centromere|--cytoband <file> [--save-png] [--save-svg] [--save-zip]] [<output directory>]
 ./radikaryo --help
 ./radikaryo --version
 ```
@@ -66,14 +63,15 @@ The order of the arguments matters, and is always:
 | # | Argument | Meaning |
 |---|---|---|
 | 1 | `--sdd <file>` or `--sdr <file>` | Required, always first. The input is an SDD file (DNA damage) or an SDR file (mutations). |
-| 2 | `-kh` or `-ko` | Optional. Draw one karyogram per cell: `-kh` human genome (realistic, chromosome-specific centromere positions), `-ko` other genome (generic centromere positions). |
-| 3 | `--save-png`, `--save-svg`, `--save-zip` | Optional, only after `-kh`/`-ko`. Save the karyograms as files instead of opening the web viewer (see below). They can be combined, in any order among themselves. |
+| 2 | `-kh`, `-ko`, or `-ku --centromere <file>` / `-ku --cytoband <file>` | Optional. Draw one karyogram per cell: `-kh` human genome (T2T-CHM13v2.0 centromeres, and cytobands in the zoomed view), `-ko` other genome (generic centromeres at 50% of each chromosome, no cytobands), `-ku` your own centromere **or** cytoband file (see step 7). |
+| 3 | `--save-png`, `--save-svg`, `--save-zip` | Optional, only after `-kh`/`-ko`/`-ku` (and its file). Save the karyograms as files instead of opening the web viewer (see below). They can be combined, in any order among themselves. |
 | 4 | `<output directory>` | Optional, always the last argument. Folder for all outputs (summary file, karyograms, web viewer), created if it does not exist. Default: the folder of the input file. It must not be an existing file. |
 
 `-h`/`--help` (show the usage help) and `-v`/`--version` (show the RadiKaryo version) are used on their own,
 e.g. `./radikaryo --version`.
 
-`-kh` and `-ko` are always written as one option: `-k -h` and `-k -o` are not accepted, so `-h` always means help.
+`-kh`, `-ko` and `-ku` are always written as one option: `-k -h`, `-k -o` and `-k -u` are not accepted, so `-h` always means help.
+`-ku` must be followed right away by exactly one of `--centromere <file>` or `--cytoband <file>`.
 Arguments in the wrong order stop with an `ERROR:` line saying where they go, for example `--save-png must come before the output directory`.
 Mistyped or old-style options (`-sdr`, `--karyogram human`, `-k`, a file name without `--sdd`/`--sdr`) stop with an `ERROR:` line saying what to type instead.
 
@@ -92,13 +90,16 @@ Examples:
 ./radikaryo --sdr exampleSDR.txt -kh --save-zip --save-svg
 ./radikaryo --sdr exampleSDR.txt -kh --save-png results/
 ./radikaryo --sdr exampleSDR.txt -ko results/
+./radikaryo --sdr exampleSDR.txt -ku --cytoband cytoBand.txt
+./radikaryo --sdr exampleSDR.txt -ku --cytoband cytoBand.csv --save-png results/
+./radikaryo --sdd exampleSDD.txt -ku --centromere centromeres.txt
 ./radikaryo --sdd exampleSDD.txt results/
 ```
 
 Each run writes a `<input>_summary.txt` file to the output directory (the input file's folder unless another is given). The summary
-file starts with the RadiKaryo version that produced it. If `-kh` or `-ko` is passed, one karyogram is drawn per exposure/cell found in the file:
+file starts with the RadiKaryo version that produced it. If `-kh`, `-ko` or `-ku` is passed, one karyogram is drawn per exposure/cell found in the file:
 
-**By default**, all karyograms are placed in a single self-contained HTML file, `<input>_karyograms_<human|other>.html`, written to a
+**By default**, all karyograms are placed in a single self-contained HTML file, `<input>_karyograms_<human|other|user>.html`, written to a
   `temp` folder in the output directory (created if it does not exist yet) and opened in your default web browser. The full path of the HTML
   file is always printed, so it can be reopened later. Rerunning on the same input replaces the file. The top of the viewer shows the
   RadiKaryo version on the left and the input file name in the middle. In the viewer you can:
@@ -109,14 +110,15 @@ file starts with the RadiKaryo version that produced it. If `-kh` or `-ko` is pa
     SDD karyograms list base damages, single-strand breaks and double-strand breaks; SDR karyograms list the mutations. Only the types
     that are present are shown (otherwise "No damage detected" / "No mutations detected"). Close the summary with ×, Esc, or a click elsewhere,
   - click on the chromosomes themselves to see a zoomed in detailed view of a given chromosome. Hovering over different regions shows the 
-    damages/mutations in that chromosome region, and zooming in down to base pair resolution is supported. 
+    damages/mutations in that chromosome region, and zooming in down to base pair resolution is supported. With `-kh` or
+    `-ku --cytoband`, a cytoband strip is drawn to the right of each piece, following where each stretch of the piece came from. 
   - download the karyogram shown as a PNG or SVG, or all karyograms as a zip file.
 
-**With `--save-png` and/or `--save-svg`**, no viewer is created; instead one `<input>_cell<N>_karyogram_<human|other>.png` and/or `.svg`
+**With `--save-png` and/or `--save-svg`**, no viewer is created; instead one `<input>_cell<N>_karyogram_<human|other|user>.png` and/or `.svg`
   is written to the output directory per cell. The two options can be combined, in any order.
 
 **With `--save-zip`**, no viewer is created and no loose image files are written; instead all karyograms are put in a single
-  `<input>_karyograms_<human|other>.zip` in the output directory (one `<input>_cell<N>_karyogram_<human|other>` image per cell, stored
+  `<input>_karyograms_<human|other|user>.zip` in the output directory (one `<input>_cell<N>_karyogram_<human|other|user>` image per cell, stored
   uncompressed). The zip holds PNGs by default, SVGs if `--save-svg` is also given, and both if `--save-png` and `--save-svg` are both given.
   This is handy for large files, where one image per cell would clutter the input folder.
 
@@ -130,7 +132,7 @@ file starts with the RadiKaryo version that produced it. If `-kh` or `-ko` is pa
   final status line. For example:
 
 ```
-RadiKaryo v1.5
+RadiKaryo v1.6
 SDR file processing: exampleSDR.txt...
 Processing cell X/'TOTAL' (Cell ID Y)...
 Summary written to: "exampleSDR_summary.txt"
@@ -139,7 +141,7 @@ Karyograms not generated for the following cells due to absent SDR data:
 All 'TOTAL' cells processed successfully.
 ```
 
-  Without `-kh`/`-ko`, a single "Summarizing N cells..." line is shown instead of the per-cell progress. Cells with no SDR data records
+  Without `-kh`/`-ko`/`-ku`, a single "Summarizing N cells..." line is shown instead of the per-cell progress. Cells with no SDR data records
   have nothing to draw; they are listed in the "absent SDR data" line and are not treated as errors. Lines starting with `ERROR:` are
   reserved for problems that prevent a file from being parsed, summarized or drawn correctly (an unreadable input file, a malformed header,
   a karyogram that could not be drawn or written). If any occur, the run ends with "Finished with errors, see the messages above." and exit
@@ -147,10 +149,43 @@ All 'TOTAL' cells processed successfully.
 
 
 6. If you decide to plot the Karyogram of the SDD/SDR file illustrating the locations of the single- and double-strand breaks on each of the chromosomes, 
-or the mutations on each chromosome, respectively you can specify either `-kh` (human) for human genome centromere positions or `-ko` (other) for generic centromere
-locations. Note: If using SDR files from MEDRAS-MC<sup><a id="cite-3" href="#ref-3">[3]</a></sup> output, please specify `-ko` for now, as MEDRAS-MC assumes centromere locations at 50% of the chromosome length.
+or the mutations on each chromosome, respectively, you can choose where the centromeres are drawn and whether cytobands are shown in the zoomed view:
 
-7. IMPORTANT: The karyogram can now handle the user passing 'Chromosome sizes' in the SDD and SDR header in the following three ways 
+| Option | Centromeres | Cytobands (zoomed view only) |
+|---|---|---|
+| `-kh` | Human, from the acen bands of the built-in T2T-CHM13v2.0 cytoband table | T2T-CHM13v2.0 |
+| `-ko` | Generic, at 49-51% of each chromosome | None |
+| `-ku --centromere <file>` | From your centromere file | None |
+| `-ku --cytoband <file>` | From the acen bands of your cytoband file | From your cytoband file |
+
+Note: If using SDR files from MEDRAS-MC<sup><a id="cite-3" href="#ref-3">[3]</a></sup> output, please specify `-ko` for now, as MEDRAS-MC assumes centromere locations at 50% of the chromosome length.
+
+7. **Your own centromere or cytoband file (`-ku`).** Give exactly one file: a cytoband file already contains the centromeres (its `acen` bands),
+so giving both is refused. The files are the plain-text tables of the UCSC Genome Browser (e.g. `cytoBand.txt` or `centromeres.txt` from
+https://hgdownload.soe.ucsc.edu/downloads.html), or the same columns written by hand or exported from a spreadsheet:
+
+	a. **Format:** uncompressed tab-separated (TSV) or comma-separated (CSV) text. Compressed files (`.gz`) are not accepted: unzip them first
+	   (e.g. `gunzip cytoBand.txt.gz`). Lines starting with `#` and a header row are skipped; quotes, Windows line endings and a byte order mark are fine.
+
+	b. **Columns:** `chrom, chromStart, chromEnd` in base pairs, then for a cytoband file `name, gieStain`
+	   (e.g. `chr1, 0, 2300000, p36.33, gneg`, separated by tabs or commas). Extra columns are ignored, and a leading numeric column (the `bin` column of UCSC tables) is skipped.
+	   Stains: `gneg`, `gpos25`, `gpos50`, `gpos75`, `gpos100`, `acen`, `gvar`, `stalk` (anything else is drawn as `gneg`, with a warning).
+
+	c. **Chromosomes:** only rows for `chr1` ... `chrN`, `chrX` and `chrY` are used (`1`, `X`, ... without `chr` also work). Other contigs
+	   (`chrM`, `chrUn_...`, `..._random`, `..._alt`, `..._fix`) are skipped. `chr1` applies to both homologs of chromosome 1, and so on;
+	   the last two chromosome sizes in the SDD/SDR header are always Y then X (see step 8).
+
+	d. **Centromere file:** one or more rows per chromosome; several rows are merged into one span, from the smallest start to the largest end.
+	   The positions are taken in base pairs along the SDD/SDR file's own chromosomes. No cytobands are drawn.
+
+	e. **Cytoband file:** the centromere of each chromosome is the span of its `acen` bands. Bands and centromeres are **scaled to the SDD/SDR
+	   chromosome sizes** (the chromosome length in the cytoband file is the end of its last band), so they keep their relative place along each
+	   chromosome. The damage and mutation positions of the SDD/SDR file are never changed.
+
+	f. **Warnings** (printed once per input file): chromosomes without a centromere in the file (drawn at 50%), chromosomes without bands, chromosome
+	   sizes in the SDD/SDR file that differ by more than 1% from the cytoband file, and centromere-file centromeres that end past the chromosome.
+
+8. IMPORTANT: The karyogram can now handle the user passing 'Chromosome sizes' in the SDD and SDR header in the following three ways 
 (example for human chromosomes) :
 
 	a. Split homolog chromosome sizes layout: 1,2,3,...,22,1,2,3,...,22,Y,X.
@@ -161,7 +196,8 @@ locations. Note: If using SDR files from MEDRAS-MC<sup><a id="cite-3" href="#ref
 
 In the SDD/SDR chromosome sizes header, please specify Y chromosome size before X. If the user passes two X chromosomes, the second one will be labeled as Y
 and will have an incorrect centromere position in the karyogram. 
-The plotter also works for more than 46 chromosomes, but the `-ko` (other) option must be specified by the user if that is the case.
+The plotter also works for any number of chromosomes, as long as the sizes follow one of the layouts above. The built-in `-kh` table only covers
+chromosomes 1-22, X and Y (others are drawn with the generic centromere); for other genomes use `-ko`, or `-ku` with a file that names every chromosome.
 
 If the user desires, the cell cycle phase can also be specified in the SDD header, and the karyogram plotter will account for if the cell cycle phase 
 is pre-replication (G0 or G1 phase) or post-replication (S, G2, M phase). If the user passes '0' (unspecified) as the cell cycle phase, the parser will infer
@@ -199,8 +235,8 @@ The data block is summarized under the subsection 'Chromosome Damages', where th
 </p>
 
 1. All chromosomes passed by the user are plotted with distinct colors for visual clarity.
-2. Centromeric positions using the `-kh` (human) option are realistic and adjusted based on the chromosome being drawn, whereas 
-non-human genomes will be drawn using the generic centromere locations at approximately 50% of the chromosomes length. 
+2. Centromeric positions using the `-kh` (human, T2T-CHM13v2.0) or `-ku` (your own file) option are adjusted to the chromosome being drawn,
+whereas `-ko` draws the generic centromere locations at approximately 50% of the chromosomes length. 
 3. Double-strand breaks are denoted using black lines spanning slightly more than the width of the chromosome to distinguish from single-strand breaks.
 4. Single-strand breaks are denoted using white lines on the chromosomes and the line lengths are scaled based on the number of single-strand breaks 
 within a given damage site (i.e. a given SDD data row) (usually between 0-5 SSBs). 
@@ -440,6 +476,19 @@ karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenom
                                "cell0_karyogram.svg", radikaryo::KaryogramFormat::SVG);
 ```
 
+**Choosing the centromeres and cytobands:** each drawing function also has an overload that takes a `radikaryo::GenomeAnnotation` in place of
+`humanGenome`: `radikaryo::humanGenomeAnnotation()` (the same as `-kh`), an empty `radikaryo::GenomeAnnotation()` (the same as `-ko`), or one read
+from your own file with `radikaryo::loadUserGenomeAnnotation()` (the same as `-ku`; pass the path you use and an empty string for the other):
+
+```cpp
+radikaryo::GenomeAnnotation annotation;
+if (radikaryo::loadUserGenomeAnnotation(/*centromerePath=*/"", /*cytobandPath=*/"cytoBand.txt", annotation))
+{
+    karyogram.warnAboutAnnotation(annotation, parser.getMasterHeader().intactChromosomeSizes);   // Optional: the -ku warnings
+    karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, annotation, "cell0_karyogram.png");
+}
+```
+
 **Keeping the image in memory instead of writing a file:** both functions have an overload that takes a `std::vector<unsigned char>&`
 in place of the output filename and fills it with the encoded image (PNG by default, or SVG). This is how the CLI builds the web viewer.
 
@@ -458,9 +507,19 @@ karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenom
 | `bool generateSDDkaryogram(chromosomeSizes, cellCyclePhase, doseOrFluence, incidentParticles, exposures, humanGenome, imageBytes, format = PNG)` | Same drawing, but returns the image in `imageBytes` (`std::vector<unsigned char>&`) instead of writing a file. |
 | `bool generateSDRkaryogram(masterHeader, subHeader, humanGenome, outputFilename, format = PNG)` | Draws a structural-rearrangement karyogram for one cell exposure from SDR data and writes it to a PNG or SVG file. |
 | `bool generateSDRkaryogram(masterHeader, subHeader, humanGenome, imageBytes, format = PNG)` | Same drawing, but returns the image in `imageBytes` instead of writing a file. |
+| The four functions above with `const GenomeAnnotation& annotation` in place of `humanGenome` | Same drawing, with the centromeres (and, in the web viewer, cytobands) of `annotation`. |
+| `void warnAboutAnnotation(annotation, chromosomeSizes)` | Prints the `-ku` warnings (missing chromosomes, sizes differing by more than 1%, centromeres past the chromosome end) for one file's chromosome sizes. Changes nothing. |
 | `const std::vector<KaryogramLabelRegion>& getLabelRegions() const` | Where each chromosome label was drawn in the last karyogram (box in image pixels, plus the chromosome/strand IDs of homolog 1 and 2). Used for the viewer's clickable labels. |
 
-`humanGenome = true` draws real human centromere positions; `false` uses a generic centromere at the midpoint of each chromosome.
+`humanGenome = true` draws the T2T-CHM13v2.0 human centromeres; `false` uses a generic centromere at the midpoint of each chromosome.
+
+Free functions for annotations (declared in `Karyogram.h`):
+
+| Function | Description |
+|---|---|
+| `const GenomeAnnotation& humanGenomeAnnotation()` | The built-in T2T-CHM13v2.0 cytobands, with centromeres from their acen bands (`-kh`). |
+| `bool loadUserGenomeAnnotation(centromerePath, cytobandPath, annotation)` | Reads exactly one user file (the other path empty) into `annotation`, as `-ku` does. Returns `false` (with an `ERROR:` printed) for no file, both files, or a file with no usable rows. |
+| `bool loadCentromereFile(path, annotation)` / `bool loadCytobandFile(path, annotation)` | The two readers behind it, if you want to fill an annotation yourself. |
 `format` is `radikaryo::KaryogramFormat::PNG` (default) or `radikaryo::KaryogramFormat::SVG`.
 
 
@@ -500,7 +559,9 @@ for (const radikaryo::SDRsubHeader& subHeader : parser.getSubHeaders())
 // image.hotspots, built from karyogram.getLabelRegions() and radikaryo::countMutationsPerOriginalStrand(subHeader, parser.getMasterHeader())
 // (see buildLabelHotspots in source/main.cpp). image.popupNote and image.popupEmptyText set the popup's footnote and "nothing found" text.
 
-if (radikaryo::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyograms.html"))
+// The last argument shows the cytobands of the annotation the karyograms were drawn with (here the built-in human one, as for -kh)
+// in the zoomed view; leave it out for none.
+if (radikaryo::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyograms.html", &radikaryo::humanGenomeAnnotation()))
 {
     radikaryo::openInBrowser("exampleSDR_karyograms.html");
 }
@@ -510,7 +571,7 @@ if (radikaryo::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyog
 
 | Function | Description |
 |---|---|
-| `bool writeKaryogramViewer(images, title, htmlPath)` | Writes all karyograms into a single HTML file with no external dependencies, including zoom/pan, PNG/SVG/zip downloads, and clickable chromosome labels for images that have `hotspots`. |
+| `bool writeKaryogramViewer(images, title, htmlPath, annotation = nullptr)` | Writes all karyograms into a single HTML file with no external dependencies, including zoom/pan, PNG/SVG/zip downloads, and clickable chromosome labels for images that have `hotspots`. Pass `&annotation` (the one the karyograms were drawn with) to show its cytobands in the zoomed view. |
 | `bool canOpenBrowser()` | Returns `false` when no browser can be shown (e.g. over SSH, on an HPC cluster, in a container, or in WSL with Windows interop disabled). |
 | `bool openInBrowser(htmlPath)` | Opens the file in the default browser (`xdg-open` on Linux, `open` on macOS, `start` on Windows, the Windows browser from WSL). Returns `false` if it could not. |
 | `bool writeZipArchive(entries, zipPath)` | Writes `entries` (`std::vector<std::pair<std::string, std::vector<unsigned char>>>`, each a file name and its contents) into one uncompressed zip file at `zipPath`. This is how the CLI writes `--save-zip`. Returns `false` on failure. |

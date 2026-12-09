@@ -183,6 +183,34 @@ bool Karyogram::generateSDDkaryogram(                                         //
 }
 
 
+bool Karyogram::generateSDDkaryogram(                                         // Writes the karyogram with the given annotation to a PNG (default) or SVG file.
+    const std::vector<double>& chromosomeSizes,
+    const std::vector<double>& cellCyclePhase,
+    const std::vector<double>& doseOrFluence,
+    const std::vector<int>& incidentParticles,
+    const std::vector<Exposure>& exposures,
+    const GenomeAnnotation& annotation,
+    const std::string& outputFilename,
+    KaryogramFormat format)
+{
+    return renderSDDkaryogram(chromosomeSizes, cellCyclePhase, doseOrFluence, incidentParticles, exposures, annotation, outputFilename, nullptr, format);
+}
+
+
+bool Karyogram::generateSDDkaryogram(                                         // Returns the karyogram drawn with the given annotation as PNG or SVG bytes.
+    const std::vector<double>& chromosomeSizes,
+    const std::vector<double>& cellCyclePhase,
+    const std::vector<double>& doseOrFluence,
+    const std::vector<int>& incidentParticles,
+    const std::vector<Exposure>& exposures,
+    const GenomeAnnotation& annotation,
+    std::vector<unsigned char>& imageBytes,
+    KaryogramFormat format)
+{
+    return renderSDDkaryogram(chromosomeSizes, cellCyclePhase, doseOrFluence, incidentParticles, exposures, annotation, std::string(), &imageBytes, format);
+}
+
+
 bool Karyogram::renderSDDkaryogram(                                           // Function that generates the overall Karyogram structure
     const std::vector<double>& chromosomeSizes,                            // Requires chromosome sizes in the SDD file header for scaling on the image
     const std::vector<double>& cellCyclePhase,                             // Requires cell cycle phase in the SDD file header for determining presence of duplicated chromosomes.

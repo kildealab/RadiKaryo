@@ -1483,6 +1483,105 @@ std::string Karyogram::chromosomeNameForStrand(
 
 
 
+// Prints, once per input file, how a user annotation (-ku) fits the file's chromosomes (see Karyogram.h). Each kind of problem is listed on one
+// line naming the chromosomes concerned. Changes nothing: the drawing falls back to the generic centromere and no cytobands where data is missing.
+void Karyogram::warnAboutAnnotation(
+    const GenomeAnnotation& annotation,                                     // Read from the user's centromere or cytoband file
+    const std::vector<double>& chromosomeSizes)                             // Chromosome count, then sizes in Mbp, from the SDD/SDR header
+{
+    const int chromosomeCount = chromosomeSizes.empty() ? 0 : static_cast<int>(chromosomeSizes[0]);
+    const bool cytobandFile = !annotation.cytobands.empty();
+    std::set<std::string> seen;
+    std::vector<std::string> noCentromere;
+    std::vector<std::string> noBands;
+    std::vector<std::string> sizeMismatch;
+    std::vector<std::string> pastEnd;
+
+    const auto mbp = [](double bp)                                         // Writes bp as Mbp with one decimal, e.g. "248.4"
+    {
+        std::ostringstream text;
+        text.setf(std::ios::fixed);
+        text.precision(1);
+        text << bp / 1000000.0;
+        return text.str();
+    };
+
+    for (int strandID = 1; strandID <= chromosomeCount && static_cast<std::size_t>(strandID) < chromosomeSizes.size(); ++strandID)
+    {
+        const std::string name = chromosomeNameForStrand(strandID, chromosomeSizes);
+
+        if (name.empty() || !seen.insert(name).second)                      // Each chromosome once, from its first homolog
+        {
+            continue;
+        }
+
+        const double fileBp = chromosomeSizes[static_cast<std::size_t>(strandID)] * 1000000.0;
+        const auto centromere = annotation.centromeres.find(name);
+
+        if (centromere == annotation.centromeres.end())
+        {
+            noCentromere.push_back("chr" + name);
+        }
+        else if (centromere->second.length <= 0 && fileBp > 0.0 && static_cast<double>(centromere->second.end) > fileBp)
+        {
+            pastEnd.push_back("chr" + name + " (ends at " + mbp(static_cast<double>(centromere->second.end)) + " Mbp, chromosome " + mbp(fileBp) + " Mbp)");
+        }
+
+        if (cytobandFile)
+        {
+            const auto bands = annotation.cytobands.find(name);
+
+            if (bands == annotation.cytobands.end() || bands->second.empty())
+            {
+                noBands.push_back("chr" + name);
+                continue;
+            }
+
+            const double bandBp = static_cast<double>(bands->second.back().end);
+
+            if (bandBp > 0.0 && fileBp > 0.0 && std::abs(fileBp - bandBp) > 0.01 * bandBp)
+            {
+                sizeMismatch.push_back(name);
+            }
+        }
+    }
+
+    const auto list = [](const std::vector<std::string>& names)             // Joins names with commas
+    {
+        std::string joined;
+        for (const std::string& name : names)
+        {
+            joined += (joined.empty() ? "" : ", ") + name;
+        }
+        return joined;
+    };
+
+    if (!noCentromere.empty())
+    {
+        std::cerr << "WARNING: No centromere in the " << (cytobandFile ? "cytoband file (no acen bands)" : "centromere file") << " for "
+                  << list(noCentromere) << "; drawn at 50% of the chromosome.\n";
+    }
+
+    if (!noBands.empty())
+    {
+        std::cerr << "WARNING: No cytobands in the cytoband file for " << list(noBands) << "; their zoomed views show none.\n";
+    }
+
+    if (!sizeMismatch.empty())
+    {
+        std::cerr << "WARNING: The following chromosome sizes between the SDD/SDR file and the cytoband file differ by greater than 1%: "
+                  << list(sizeMismatch) << "\n";
+    }
+
+    if (!pastEnd.empty())
+    {
+        std::cerr << "WARNING: Centromeres in the centromere file end past the end of the input file's chromosome for " << list(pastEnd)
+                  << "; they are cut at the chromosome end (drawn at 50% if they start past it).\n";
+    }
+}
+
+
+
 // For SDR files: finds the centromere (in bp along the file's chromosome) of an original strand. Uses the centromere of the annotation being
 // drawn, scaled to the file's chromosome size, or a generic centromere at 49-51% of the chromosome when the annotation has none for it.
 // Returns false when the file gives no size for the strand.

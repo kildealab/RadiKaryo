@@ -131,6 +131,28 @@ bool Karyogram::generateSDRkaryogram(					// Returns the SDR karyogram as PNG or
 }
 
 
+bool Karyogram::generateSDRkaryogram(					// Writes the SDR karyogram drawn with the given annotation to a PNG (default) or SVG file.
+    const SDRmasterHeader& masterHeader,
+    const SDRsubHeader& subHeader,
+    const GenomeAnnotation& annotation,
+    const std::string& outputFilename,
+    KaryogramFormat format)
+{
+    return renderSDRkaryogram(masterHeader, subHeader, annotation, outputFilename, nullptr, format);
+}
+
+
+bool Karyogram::generateSDRkaryogram(					// Returns the SDR karyogram drawn with the given annotation as PNG or SVG bytes.
+    const SDRmasterHeader& masterHeader,
+    const SDRsubHeader& subHeader,
+    const GenomeAnnotation& annotation,
+    std::vector<unsigned char>& imageBytes,
+    KaryogramFormat format)
+{
+    return renderSDRkaryogram(masterHeader, subHeader, annotation, std::string(), &imageBytes, format);
+}
+
+
 bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the rearranged chromosome segments on the karyogram
     const SDRmasterHeader& masterHeader,				// Access SDR master header for intact chromosome sizes
     const SDRsubHeader& rawSubHeader, 					// Access SDR subheader for cell-by-cell damage/misrepair data

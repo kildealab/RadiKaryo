@@ -238,6 +238,24 @@ public:
 	KaryogramFormat format = KaryogramFormat::PNG
     );
 
+    // Overloads drawing with any annotation instead of -kh/-ko: e.g. one read by loadUserGenomeAnnotation() (-ku), humanGenomeAnnotation() (-kh)
+    // or an empty GenomeAnnotation() (-ko). Same drawing as above.
+    bool generateSDDkaryogram(const std::vector<double>& chromosomeSizes, const std::vector<double>& cellCyclePhase, const std::vector<double>& doseOrFluence,
+        const std::vector<int>& incidentParticles, const std::vector<Exposure>& exposures, const GenomeAnnotation& annotation,
+        const std::string& outputFilename, KaryogramFormat format = KaryogramFormat::PNG);
+    bool generateSDDkaryogram(const std::vector<double>& chromosomeSizes, const std::vector<double>& cellCyclePhase, const std::vector<double>& doseOrFluence,
+        const std::vector<int>& incidentParticles, const std::vector<Exposure>& exposures, const GenomeAnnotation& annotation,
+        std::vector<unsigned char>& imageBytes, KaryogramFormat format = KaryogramFormat::PNG);
+    bool generateSDRkaryogram(const SDRmasterHeader& masterHeader, const SDRsubHeader& subHeader, const GenomeAnnotation& annotation,
+        const std::string& outputFilename, KaryogramFormat format = KaryogramFormat::PNG);
+    bool generateSDRkaryogram(const SDRmasterHeader& masterHeader, const SDRsubHeader& subHeader, const GenomeAnnotation& annotation,
+        std::vector<unsigned char>& imageBytes, KaryogramFormat format = KaryogramFormat::PNG);
+
+    // Prints warnings, once per input file, about how a user annotation (-ku) fits the file's chromosomes (chromosomeSizes: count, then sizes in
+    // Mbp): chromosomes the annotation has no centromere (or, for a cytoband file, no cytobands) for, sizes that differ from the cytoband file's
+    // chromosome lengths by more than 1%, and centromere-file centromeres that end past the file's chromosome. Changes nothing.
+    void warnAboutAnnotation(const GenomeAnnotation& annotation, const std::vector<double>& chromosomeSizes);
+
 
     // Chromosome label positions from the most recent generateSDRkaryogram() call (empty after an SDD karyogram).
     // Used by the CLI to make the labels clickable in the web viewer.

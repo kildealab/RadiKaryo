@@ -55,22 +55,30 @@ namespace
         std::cout
             << RADIKARYO_VERSION_TEXT << "\n\n"
             << "Usage:\n"
-            << "  ./radikaryo --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
-            << "  ./radikaryo --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
+            << "  ./radikaryo --sdd <SDD file> [-kh|-ko|-ku --centromere|--cytoband <file> [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
+            << "  ./radikaryo --sdr <SDR file> [-kh|-ko|-ku --centromere|--cytoband <file> [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
             << "  ./radikaryo --help\n"
             << "  ./radikaryo --version\n\n"
             << "The arguments must be given in this order:\n"
             << "  1. --sdd <file>   Input is an SDD file (DNA damage), or\n"
             << "     --sdr <file>   Input is an SDR file (mutations)\n"
             << "  2. -kh            Draw one karyogram per cell, human genome (T2T-CHM13 centromeres, cytobands in the zoomed view), or\n"
-            << "     -ko            Draw one karyogram per cell, other genome (generic centromeres at 50%, no cytobands)\n"
-            << "                    Optional. Without it, only the summary file is written. With it, karyograms open\n"
+            << "     -ko            Draw one karyogram per cell, other genome (generic centromeres at 50%, no cytobands), or\n"
+            << "     -ku --centromere <file>\n"
+            << "                    Draw one karyogram per cell with your own centromeres (UCSC-style text: chrom, start, end),\n"
+            << "                    positions in bp along the input file's chromosomes, no cytobands, or\n"
+            << "     -ku --cytoband <file>\n"
+            << "                    Draw one karyogram per cell with your own cytobands (UCSC cytoBand.txt: chrom, start, end,\n"
+            << "                    name, gieStain), shown in the zoomed view; centromeres come from the acen bands. Bands are\n"
+            << "                    scaled to the input file's chromosome sizes. Give one file, not both.\n"
+            << "                    Files may be tab- or comma-separated; only chr1..chrN, chrX and chrY rows are used.\n"
+            << "                    Optional. Without -kh/-ko/-ku, only the summary file is written. With it, karyograms open\n"
             << "                    in a web viewer in your browser unless a --save option follows.\n"
             << "  3. --save-png     Write PNG files to the output directory instead of opening the web viewer\n"
             << "     --save-svg     Write SVG files to the output directory instead of opening the web viewer\n"
             << "     --save-zip     Put all karyograms in one zip file in the output directory instead\n"
             << "                    (PNG by default; add --save-svg for SVG, or both flags for both)\n"
-            << "                    Optional, only after -kh/-ko. The three can be combined, in any order among themselves.\n"
+            << "                    Optional, only after -kh/-ko/-ku. The three can be combined, in any order among themselves.\n"
             << "  4. <directory>    Output folder for the summary file and karyograms, created if it does not exist.\n"
             << "                    Optional, always the last argument. Default: the folder of the input file.\n\n"
             << "Help:\n"
@@ -85,6 +93,8 @@ namespace
             << "  ./radikaryo --sdr exampleSDR.txt -kh --save-png --save-svg\n"
             << "  ./radikaryo --sdr exampleSDR.txt -kh --save-zip\n"
             << "  ./radikaryo --sdr exampleSDR.txt -kh --save-png results/\n"
+            << "  ./radikaryo --sdr exampleSDR.txt -ku --cytoband cytoBand.txt\n"
+            << "  ./radikaryo --sdd exampleSDD.txt -ku --centromere centromeres.csv --save-png\n"
             << "  ./radikaryo --sdd exampleSDD.txt results/\n";
     }
 
@@ -96,8 +106,10 @@ namespace
         bool sdrInput = false;					// --sdr (true) or --sdd (false)
         std::string filename;					// Input file given after --sdd/--sdr
         std::string outputDirectory;				// Where the summary and karyograms go; empty = the input file's folder
-        bool drawKaryogram = false;				// -kh or -ko
-        std::string genomeType;					// "human" (-kh) or "other" (-ko)
+        bool drawKaryogram = false;				// -kh, -ko or -ku
+        std::string genomeType;					// "human" (-kh), "other" (-ko) or "user" (-ku), kept in the output file names
+        std::string centromereFile;				// -ku --centromere <file>
+        std::string cytobandFile;				// -ku --cytoband <file>
         bool savePNG = false;					// --save-png
         bool saveSVG = false;					// --save-svg
         bool saveZip = false;					// --save-zip
@@ -106,6 +118,22 @@ namespace
     bool isSaveOption(const std::string& arg)
     {
         return arg == "--save-png" || arg == "--save-svg" || arg == "--save-zip";
+    }
+
+    bool isKaryogramOption(const std::string& arg)
+    {
+        return arg == "-kh" || arg == "-ko" || arg == "-ku";
+    }
+
+    bool isAnnotationOption(const std::string& arg)
+    {
+        return arg == "--centromere" || arg == "--cytoband";
+    }
+
+    // The karyogram option as the user typed it, for the examples in error messages.
+    std::string karyogramOptionText(const std::string& genomeType)
+    {
+        return genomeType == "other" ? "-ko" : genomeType == "user" ? "-ku" : "-kh";
     }
 
     // Prints why an option that RadiKaryo knows was found in the wrong place (or is from an earlier version), e.g.
@@ -122,16 +150,28 @@ namespace
         {
             std::cerr << "ERROR: Give one input file, with either --sdd or --sdr, as the first argument.\n";
         }
-        else if (arg == "-kh" || arg == "-ko")
+        else if (isKaryogramOption(arg))
         {
             std::cerr << (commandLine.drawKaryogram && !afterOutputDirectory
-                ? std::string("ERROR: Give -kh or -ko only once.\n")
-                : "ERROR: " + arg + " must come right after the input file, e.g. " + example + " " + arg + "\n");
+                ? std::string("ERROR: Give only one of -kh, -ko or -ku, once.\n")
+                : "ERROR: " + arg + " must come right after the input file, e.g. " + example + " " + arg
+                  + (arg == "-ku" ? " --cytoband cytoBand.txt" : "") + "\n");
+        }
+        else if (isAnnotationOption(arg) && commandLine.genomeType == "user" && !afterOutputDirectory)
+        {
+            std::cerr << "ERROR: Give -ku a centromere file or a cytoband file, not both (a cytoband file already gives the centromeres).\n";
+        }
+        else if (isAnnotationOption(arg))
+        {
+            std::cerr << "ERROR: " << arg << " must come right after -ku, e.g. " << example << " -ku " << arg << " <file>\n";
         }
         else if (isSaveOption(arg) && afterOutputDirectory)
         {
             std::cerr << "ERROR: " << arg << " must come before the output directory, which is always the last argument, e.g.\n"
-                      << example << (commandLine.genomeType == "other" ? " -ko " : " -kh ") << arg << " results/\n";
+                      << example << " " << karyogramOptionText(commandLine.genomeType)
+                      << (commandLine.genomeType == "user" ? (commandLine.cytobandFile.empty() ? " --centromere " + commandLine.centromereFile
+                                                                                               : " --cytoband " + commandLine.cytobandFile) : std::string())
+                      << " " << arg << " results/\n";
         }
         else if (isSaveOption(arg))
         {
@@ -145,10 +185,15 @@ namespace
         {
             std::cerr << "ERROR: --karyogram human|other is now -kh (human) or -ko (other).\n";
         }
-        else if (arg == "-k" || arg == "-o" || arg == "-hk" || arg == "-ok")		// Near misses of -kh/-ko
+        else if (arg == "-k" || arg == "-o" || arg == "-u" || arg == "-hk" || arg == "-ok" || arg == "-uk")	// Near misses of -kh/-ko/-ku
         {
             std::cerr << "ERROR: Unknown command-line option: " << arg << "\n"
-                      << "Karyograms are drawn with -kh (human genome) or -ko (other genome), written as one option.\n";
+                      << "Karyograms are drawn with -kh (human genome), -ko (other genome) or -ku (your own centromere or cytoband file),\n"
+                      << "written as one option.\n";
+        }
+        else if (arg == "--centromeres" || arg == "--cytobands")
+        {
+            std::cerr << "ERROR: Unknown command-line option: " << arg << " (did you mean " << arg.substr(0, arg.size() - 1) << "?)\n";
         }
         else
         {
@@ -157,11 +202,12 @@ namespace
     }
 
     // Reads the command line into commandLine. The order is fixed:
-    //   ./radikaryo --sdd|--sdr <input file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
+    //   ./radikaryo --sdd|--sdr <input file> [-kh|-ko|-ku --centromere|--cytoband <file> [--save-png] [--save-svg] [--save-zip]] [<output directory>]
     //   ./radikaryo -h|--help
     //   ./radikaryo -v|--version
-    // -kh/-ko write karyograms (human or other genome; always one option, so -h stays free for help). The --save options may only follow
-    // -kh/-ko, in any order among themselves. The output directory, if given, is always the last argument.
+    // -kh/-ko/-ku write karyograms (human genome, other genome, or the user's own annotation; always one option, so -h stays free for help).
+    // -ku must be followed by exactly one of --centromere <file> or --cytoband <file>. The --save options may only follow the karyogram
+    // option (and its file), in any order among themselves. The output directory, if given, is always the last argument.
     // The word after --sdd/--sdr is always taken as the file name, so "-" stays available for reading the data from the terminal later.
     // Prints an error and returns false on any malformed input. Expects argc >= 2.
     bool parseCommandLine(int argc, char* argv[], CommandLine& commandLine)
@@ -214,22 +260,64 @@ namespace
         commandLine.filename = argv[2];
         int i = 3;
 
-        // 2. Optional -kh or -ko
-        if (i < argc && (std::string(argv[i]) == "-kh" || std::string(argv[i]) == "-ko"))
+        // 2. Optional -kh, -ko or -ku; -ku takes exactly one annotation file right after it
+        if (i < argc && isKaryogramOption(argv[i]))
         {
+            const std::string option = argv[i];
             commandLine.drawKaryogram = true;
-            commandLine.genomeType = (std::string(argv[i]) == "-kh") ? "human" : "other";
+            commandLine.genomeType = (option == "-kh") ? "human" : (option == "-ko") ? "other" : "user";
             i++;
+
+            if (option == "-ku")
+            {
+                if (i < argc && (std::string(argv[i]) == "--centromeres" || std::string(argv[i]) == "--cytobands"))
+                {
+                    std::cerr << "ERROR: Unknown command-line option: " << argv[i] << " (did you mean "
+                              << std::string(argv[i]).substr(0, std::string(argv[i]).size() - 1) << "?)\n";
+                    return false;
+                }
+
+                if (i >= argc || !isAnnotationOption(argv[i]))
+                {
+                    std::cerr << "ERROR: -ku needs a centromere file or a cytoband file right after it, e.g.\n"
+                              << first << " " << commandLine.filename << " -ku --cytoband cytoBand.txt   or   "
+                              << first << " " << commandLine.filename << " -ku --centromere centromeres.txt\n";
+                    return false;
+                }
+
+                const std::string annotationOption = argv[i];
+
+                if (i + 1 >= argc || argv[i + 1][0] == '-')
+                {
+                    std::cerr << "ERROR: " << annotationOption << " requires a file path, e.g. -ku " << annotationOption
+                              << (annotationOption == "--cytoband" ? " cytoBand.txt" : " centromeres.txt") << "\n";
+                    return false;
+                }
+
+                (annotationOption == "--centromere" ? commandLine.centromereFile : commandLine.cytobandFile) = argv[i + 1];
+                i += 2;
+
+                if (i < argc && isAnnotationOption(argv[i]))			// A second file
+                {
+                    std::cerr << "ERROR: Give -ku a centromere file or a cytoband file, not both (a cytoband file already gives the centromeres).\n";
+                    return false;
+                }
+            }
+        }
+        else if (i < argc && isAnnotationOption(argv[i]))
+        {
+            std::cerr << "ERROR: " << argv[i] << " belongs to -ku, e.g. " << first << " " << commandLine.filename << " -ku " << argv[i] << " <file>\n";
+            return false;
         }
 
-        // 3. Optional --save-png, --save-svg, --save-zip, only after -kh/-ko, in any order among themselves
+        // 3. Optional --save-png, --save-svg, --save-zip, only after -kh/-ko/-ku, in any order among themselves
         for (; i < argc && isSaveOption(argv[i]); i++)
         {
             const std::string arg = argv[i];
 
             if (!commandLine.drawKaryogram)
             {
-                std::cerr << "ERROR: " << arg << " saves karyograms, so it needs -kh or -ko right before it, e.g. "
+                std::cerr << "ERROR: " << arg << " saves karyograms, so it needs -kh, -ko or -ku right before it, e.g. "
                           << first << " " << commandLine.filename << " -kh " << arg << "\n";
                 return false;
             }
@@ -383,7 +471,8 @@ namespace
 	const std::vector<KaryogramImage>& images,		// Karyograms generated in memory, one per cell
 	const std::filesystem::path& inputPath,			// Input SDD/SDR file, used to name the viewer
 	const std::filesystem::path& outputFolder,		// Output directory (default: the input file's folder)
-	const std::string& genomeType)				// human or other, kept in the file name like the PNG outputs
+	const std::string& genomeType,				// human, other or user, kept in the file name like the PNG outputs
+	const GenomeAnnotation& annotation)			// Its cytobands, if any, are drawn in the zoomed view
     {
         const bool browserAvailable = canOpenBrowser();
 
@@ -404,7 +493,7 @@ namespace
         const std::filesystem::path viewerPath = std::filesystem::absolute(viewerFolder /
             (inputPath.stem().string() + "_karyograms_" + genomeType + ".html"), error);
 
-        if (!writeKaryogramViewer(images, inputPath.filename().string(), viewerPath, genomeType == "human" ? &humanGenomeAnnotation() : nullptr))
+        if (!writeKaryogramViewer(images, inputPath.filename().string(), viewerPath, &annotation))
         {
             return false;
         }
@@ -543,11 +632,12 @@ namespace
 
 
     // Delivers the collected karyograms: opens the web viewer, writes the zip file, or reports where the PNG/SVG files went.
-    bool deliverKaryograms(KaryogramOutput& output, const std::filesystem::path& inputPath, const std::filesystem::path& outputFolder, const std::string& genomeType)
+    bool deliverKaryograms(KaryogramOutput& output, const std::filesystem::path& inputPath, const std::filesystem::path& outputFolder, const std::string& genomeType,
+                           const GenomeAnnotation& annotation)
     {
         if (!output.saveFiles())
         {
-            return output.viewerImages.empty() || showInWebViewer(output.viewerImages, inputPath, outputFolder, genomeType);
+            return output.viewerImages.empty() || showInWebViewer(output.viewerImages, inputPath, outputFolder, genomeType, annotation);
         }
 
         if (output.saveZip)
@@ -675,7 +765,22 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
     const std::string filename = commandLine.filename;
     const bool drawKaryogram = commandLine.drawKaryogram;
     const std::string genomeType = commandLine.genomeType;
-    const bool humanGenome = (genomeType == "human");
+
+    // Centromeres and cytobands to draw: the built-in human ones (-kh), none (-ko: generic centromeres), or the user's file (-ku).
+    GenomeAnnotation userAnnotation;
+
+    if (genomeType == "user")
+    {
+        const std::string& annotationFile = commandLine.cytobandFile.empty() ? commandLine.centromereFile : commandLine.cytobandFile;
+        std::cout << "Reading " << (commandLine.cytobandFile.empty() ? "centromere" : "cytoband") << " file: " << annotationFile << "\n";
+
+        if (!loadUserGenomeAnnotation(commandLine.centromereFile, commandLine.cytobandFile, userAnnotation))
+        {
+            return 1;
+        }
+    }
+
+    const GenomeAnnotation& annotation = (genomeType == "human") ? humanGenomeAnnotation() : userAnnotation;
 
     KaryogramOutput output;
     output.savePNG = commandLine.savePNG;
@@ -726,6 +831,11 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
         if (drawKaryogram)						// If user specifies -kh/-ko then draw
         {
 	    Karyogram karyogram;					// Instantiate the Karyogram object karyogram
+
+	    if (genomeType == "user")					// Once per file: how the user's annotation fits its chromosomes
+	    {
+		karyogram.warnAboutAnnotation(annotation, parser.getMasterHeader().intactChromosomeSizes);
+	    }
 	    ProgressLine progress;
 
 	    for (std::size_t i = 0; i < subHeaders.size(); ++i)		// Draw one karyogram per cell subheader present in SDR file
@@ -748,7 +858,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
 
 		const auto generate = [&](std::vector<unsigned char>& bytes, KaryogramFormat format)
 		{
-		    return karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, humanGenome, bytes, format);
+		    return karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, annotation, bytes, format);
 		};
 
 		if (!output.saveFiles())					// Default: generate in memory and show in the web viewer
@@ -804,7 +914,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
             std::cout << "Summary written to: " << summaryPath << "\n";
         }
 
-        if (drawKaryogram && !deliverKaryograms(output, inputPath, outputFolder, genomeType))
+        if (drawKaryogram && !deliverKaryograms(output, inputPath, outputFolder, genomeType, annotation))
         {
             otherError = true;
         }
@@ -845,6 +955,11 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
         const Header& header = parser.getHeader();			// Get header to pass the chromosome sizes and cell cycle phase to the generate Karyogram function.
 
         Karyogram karyogram;						// Instantiate the Karyogram object called karyogram.
+
+        if (genomeType == "user")					// Once per file: how the user's annotation fits its chromosomes
+        {
+            karyogram.warnAboutAnnotation(annotation, header.chromosome_sizes);
+        }
         ProgressLine progress;
 
     	for (std::size_t i = 0; i < exposures.size(); ++i)		// Draw a karyogram for each individual cell exposure in a given SDD file
@@ -871,7 +986,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
             	    header.dose_or_fluence,
             	    header.incident_particles,
             	    singleExposure,
-            	    humanGenome,
+            	    annotation,
             	    bytes,
             	    format);
     	    };
@@ -932,7 +1047,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
         std::cout << "Summary written to: " << summaryPath << "\n";	// Let user know summary file was created successfully
     }
 
-    if (drawKaryogram && !deliverKaryograms(output, inputPath, outputFolder, genomeType))
+    if (drawKaryogram && !deliverKaryograms(output, inputPath, outputFolder, genomeType, annotation))
     {
         otherError = true;
     }
