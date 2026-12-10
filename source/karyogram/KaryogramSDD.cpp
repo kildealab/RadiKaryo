@@ -901,15 +901,15 @@ bool Karyogram::renderSDDkaryogram(                                           //
 
     if (twoXChromosomes)                                                   // One X label for both homologs (damage summary per homolog), no Y
     {
-        drawChromosomeLabel(cr, "X", xGroupCenterX - 4.0, sexChromPosY + std::max(xHeight, yHeight) + 25.0,
+        drawChromosomeLabel(cr, "Chr X", xGroupCenterX - 20.0, sexChromPosY + std::max(xHeight, yHeight) + 25.0,
                             {static_cast<int>(yIndex), static_cast<int>(xIndex)});
     }
     else
     {
-        drawChromosomeLabel(cr, "X", xGroupCenterX - 4.0, sexChromPosY + xHeight + 25.0, {static_cast<int>(xIndex)});
+        drawChromosomeLabel(cr, "Chr X", xGroupCenterX - 20.0, sexChromPosY + xHeight + 25.0, {static_cast<int>(xIndex)});
 
         // Y label
-        drawChromosomeLabel(cr, "Y", yGroupCenterX - 4.0, sexChromPosY + yHeight + 25.0, {static_cast<int>(yIndex)});
+        drawChromosomeLabel(cr, "Chr Y", yGroupCenterX - 20.0, sexChromPosY + yHeight + 25.0, {static_cast<int>(yIndex)});
     }
 
     // ----------------------------------------------------

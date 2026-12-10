@@ -443,7 +443,7 @@ namespace
                 continue;
             }
 
-            const std::string name = region.label.rfind("Chr ", 0) == 0 ? region.label.substr(4) : region.label;	// "Chr 1" -> "1", "X" stays "X"
+            const std::string name = region.label.rfind("Chr ", 0) == 0 ? region.label.substr(4) : region.label;	// "Chr 1" -> "1", "Chr X" -> "X"
             hotspot.title = "Chromosome " + name;
             hotspot.x = region.x;
             hotspot.y = region.y;

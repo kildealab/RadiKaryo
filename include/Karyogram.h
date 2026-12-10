@@ -178,7 +178,7 @@ void traceChromosomeOutline(cairo_t* cr, double x, double y, double width, doubl
 
 struct KaryogramLabelRegion                     // Where a chromosome label was drawn, so the web viewer can make it clickable.
 {
-    std::string label;                          // Text drawn under the chromosome, e.g. "Chr 5", "X" or "Y".
+    std::string label;                          // Text drawn under the chromosome, e.g. "Chr 5", "Chr X" or "Chr Y".
     double x;                                   // Bounding box of the label, in image pixels (same units as the PNG/SVG).
     double y;
     double width;

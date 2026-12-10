@@ -775,7 +775,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
         cairo_set_source_rgb(cr, 0.1, 0.1, 0.1);
         cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_font_size(cr, 16.0);
-        drawChromosomeLabel(cr, "X", xCenterPosX - 10.0, rowTop[sexRow] + xLabelHeight + 25.0, {chromosomeCount - 1, chromosomeCount});
+        drawChromosomeLabel(cr, "Chr X", xCenterPosX - 20.0, rowTop[sexRow] + xLabelHeight + 25.0, {chromosomeCount - 1, chromosomeCount});
     }
     else if (chromosomeCount >= 2)
     {
@@ -820,7 +820,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
         cairo_set_source_rgb(cr, 0.1, 0.1, 0.1);
         cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_font_size(cr, 16.0);
-        drawChromosomeLabel(cr, "Y", yCenterPosX - 10.0, sexChromPosY + yLabelHeight + 25.0, {yOldStrandID});
+        drawChromosomeLabel(cr, "Chr Y", yCenterPosX - 20.0, sexChromPosY + yLabelHeight + 25.0, {yOldStrandID});
 
         const std::vector<const SDRdataRecord*> xRecords = resolveSlotRecords(xOldStrandID);
 
@@ -837,7 +837,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
         cairo_set_source_rgb(cr, 0.1, 0.1, 0.1);
         cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_font_size(cr, 16.0);
-        drawChromosomeLabel(cr, "X", xCenterPosX - 10.0, sexChromPosY + xLabelHeight + 25.0, {xOldStrandID});
+        drawChromosomeLabel(cr, "Chr X", xCenterPosX - 20.0, sexChromPosY + xLabelHeight + 25.0, {xOldStrandID});
     }
 
 
