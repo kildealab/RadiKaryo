@@ -119,11 +119,11 @@ RGB Karyogram::getColorForOriginalStrand(
     int group = oldStrandID - 1;                    							// Default is non-homologous layout, every strand gets their own color
 
     // Determine the color associated according to a given chromosome/homolog group.
-    if(oldStrandID == yStrandID)
+    if(oldStrandID == yStrandID && !hasTwoXChromosomes(sizes))			// In an XX genome the strand where Y would be is the first X
     {
         group = drawableGroups;
     }
-    else if (oldStrandID == xStrandID)
+    else if (oldStrandID == xStrandID || oldStrandID == yStrandID)
     {
         group = drawableGroups + 1;
     }
@@ -144,7 +144,8 @@ RGB Karyogram::getColorForOriginalStrand(
     return generateChromosomeColor(group, totalColorGroups);
 }
 
-// Homologs share one color; the SECOND copy of each chromosome is told apart by a dashed outline instead (see drawPaintedFragment). X and Y have no partner.
+// Homologs share one color; the SECOND copy of each chromosome is told apart by a dashed outline instead (see drawPaintedFragment). X and Y have no
+// partner, except in an XX genome where the last strand is the second X.
 bool Karyogram::isSecondHomologStrand(int oldStrandID, const SDRmasterHeader& masterHeader)
 {
     const std::vector<double>& sizes = masterHeader.intactChromosomeSizes;
@@ -157,6 +158,11 @@ bool Karyogram::isSecondHomologStrand(int oldStrandID, const SDRmasterHeader& ma
 
     const ChromosomeLayout layout = determineChromosomeLayout(sizes);
     const int homologousPairs = (layout != ChromosomeLayout::NON_HOMOLOGOUS) ? (chromosomeCount - 2) / 2 : 0;
+
+    if (oldStrandID == chromosomeCount && hasTwoXChromosomes(sizes))		// XX genome: the last strand is the second X
+    {
+        return true;
+    }
 
     if (homologousPairs <= 0 || oldStrandID == chromosomeCount - 1 || oldStrandID == chromosomeCount || oldStrandID < 1)	// No pairs, or Y / X
     {

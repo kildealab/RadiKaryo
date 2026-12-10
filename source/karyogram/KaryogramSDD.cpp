@@ -575,7 +575,8 @@ bool Karyogram::renderSDDkaryogram(                                           //
     // X and Y chromosome drawing
     // --------------------------------------------------
 
-    // Always assume the user gives the Y chromosome then the X chromosome as the last two listed chromosome sizes.
+    // Always assume the user gives the Y chromosome then the X chromosome as the last two listed chromosome sizes. When both are the same size
+    // (see hasTwoXChromosomes) the genome is XX: the yIndex strand is drawn as the first X homolog and the xIndex strand as the second.
     const size_t xIndex = static_cast<size_t>(chromosomeCount);            // Determining the index of the X chromosome
     const size_t yIndex = static_cast<size_t>(chromosomeCount - 1);        // Determining the index of the Y chromosome
 
@@ -621,7 +622,39 @@ bool Karyogram::renderSDDkaryogram(                                           //
     RGB yColor = generateChromosomeColor(drawableGroups, totalColorGroups);
     RGB xColor = generateChromosomeColor(drawableGroups + 1, totalColorGroups);
 
-    if (!doubleChromatid)                                                  // Depending on if SDD header 'Cell cycle phase' specified a post-replicated chromosome.
+    const bool twoXChromosomes = hasTwoXChromosomes(chromosomeSizes);     // XX genome: the strand where Y would be is the first X homolog
+
+    if (twoXChromosomes && !doubleChromatid)
+    {
+        // Both X homologs side by side in the X slot, spaced like the autosome homolog pairs; the second one has the dashed outline.
+        const double homologGap = 18.0;
+        const double leftChromPosX = xGroupCenterX - chromosomeWidth - homologGap / 2.0;
+        const double rightChromPosX = xGroupCenterX + homologGap / 2.0;
+
+        drawChromosome(cr, leftChromPosX, sexChromPosY, yHeight, chromosomeWidth, xColor, yCentromereStart, yCentromereEnd);
+        drawChromosome(cr, rightChromPosX, sexChromPosY, xHeight, chromosomeWidth, xColor, xCentromereStart, xCentromereEnd, true);
+
+        chromosomeGeometry.push_back({chromosomeCount - 1, 1, leftChromPosX, sexChromPosY, yHeight, xColor, yCentromereStart, yCentromereEnd, false, "Chromosome X, homolog 1"});
+        chromosomeGeometry.push_back({chromosomeCount, 1, rightChromPosX, sexChromPosY, xHeight, xColor, xCentromereStart, xCentromereEnd, true, "Chromosome X, homolog 2"});
+    }
+    else if (twoXChromosomes)
+    {
+        // Both replicated X homologs side by side in the X slot, spaced like the replicated autosome homolog pairs.
+        const double homologGap = 40.0;
+        const double leftChromatid1PosX = xGroupCenterX - homologGap / 2.0 - 2.0 * chromosomeWidth - chromatidGap;
+        const double leftChromatid2PosX = leftChromatid1PosX + chromosomeWidth + chromatidGap;
+        const double rightChromatid1PosX = xGroupCenterX + homologGap / 2.0;
+        const double rightChromatid2PosX = rightChromatid1PosX + chromosomeWidth + chromatidGap;
+
+        drawReplicatedChromosome(cr, leftChromatid1PosX, sexChromPosY, yHeight, chromosomeWidth, chromatidGap, xColor, yCentromereStart, yCentromereEnd);
+        drawReplicatedChromosome(cr, rightChromatid1PosX, sexChromPosY, xHeight, chromosomeWidth, chromatidGap, xColor, xCentromereStart, xCentromereEnd, true);
+
+        chromosomeGeometry.push_back({chromosomeCount - 1, 1, leftChromatid1PosX, sexChromPosY, yHeight, xColor, yCentromereStart, yCentromereEnd, false, "Chromosome X, homolog 1"});
+        chromosomeGeometry.push_back({chromosomeCount - 1, 2, leftChromatid2PosX, sexChromPosY, yHeight, xColor, yCentromereStart, yCentromereEnd, false, "Chromosome X, homolog 1"});
+        chromosomeGeometry.push_back({chromosomeCount, 1, rightChromatid1PosX, sexChromPosY, xHeight, xColor, xCentromereStart, xCentromereEnd, true, "Chromosome X, homolog 2"});
+        chromosomeGeometry.push_back({chromosomeCount, 2, rightChromatid2PosX, sexChromPosY, xHeight, xColor, xCentromereStart, xCentromereEnd, true, "Chromosome X, homolog 2"});
+    }
+    else if (!doubleChromatid)                                             // Depending on if SDD header 'Cell cycle phase' specified a post-replicated chromosome.
     {
         // Draw X
         drawChromosome(cr, xChromPosX, sexChromPosY, xHeight, chromosomeWidth, xColor, xCentromereStart, xCentromereEnd);
@@ -866,10 +899,18 @@ bool Karyogram::renderSDDkaryogram(                                           //
 
     cairo_set_font_size(cr, 16.0);
 
-    drawChromosomeLabel(cr, "X", xGroupCenterX - 4.0, sexChromPosY + xHeight + 25.0, {static_cast<int>(xIndex)});
+    if (twoXChromosomes)                                                   // One X label for both homologs (damage summary per homolog), no Y
+    {
+        drawChromosomeLabel(cr, "X", xGroupCenterX - 4.0, sexChromPosY + std::max(xHeight, yHeight) + 25.0,
+                            {static_cast<int>(yIndex), static_cast<int>(xIndex)});
+    }
+    else
+    {
+        drawChromosomeLabel(cr, "X", xGroupCenterX - 4.0, sexChromPosY + xHeight + 25.0, {static_cast<int>(xIndex)});
 
-    // Y label
-    drawChromosomeLabel(cr, "Y", yGroupCenterX - 4.0, sexChromPosY + yHeight + 25.0, {static_cast<int>(yIndex)});
+        // Y label
+        drawChromosomeLabel(cr, "Y", yGroupCenterX - 4.0, sexChromPosY + yHeight + 25.0, {static_cast<int>(yIndex)});
+    }
 
     // ----------------------------------------------------
     // Draw Karyogram legend at bottom, a fixed gap below the lowest label, and write the

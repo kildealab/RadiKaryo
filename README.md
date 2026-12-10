@@ -1,4 +1,4 @@
-# RadiKaryo v1.6 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
+# RadiKaryo v1.7 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
 
 <p align="center"><img src="images/ascii-art-text.png" alt="RadiKaryo" width="795"></p>
 
@@ -7,7 +7,7 @@ Writing a C++ toolkit capable of parsing the Standard for DNA Damage<sup><a id="
 the Standard for DNA Repair<sup><a id="cite-2" href="#ref-2">[2]</a></sup> (SDR) header and data fields, and drawing the cairo-based karyogram visualizations
 of the associated damages and mutations. 
 
-**RadiKaryo v1.6 is compatible with SDD version 1.0 and SDR version 2.2.**
+**RadiKaryo v1.7 is compatible with SDD version 1.0 and SDR version 2.2.**
 
 This package is now capable of summarizing the SDD header fields and data fields into a single summary file. It can also optionally plot a 
 karyogram of the double-strand break and single-strand break locations onto the chromosomes the user passes in the SDD file header. 
@@ -136,7 +136,7 @@ file starts with the RadiKaryo version that produced it. If `-kh`, `-ko` or `-ku
   final status line. For example:
 
 ```
-RadiKaryo v1.6
+RadiKaryo v1.7
 SDR file processing: exampleSDR.txt...
 Processing cell X/'TOTAL' (Cell ID Y)...
 Summary written to: "exampleSDR_summary.txt"
@@ -177,7 +177,7 @@ https://hgdownload.soe.ucsc.edu/downloads.html), or the same columns written by 
 
 	c. **Chromosomes:** only rows for `chr1` ... `chrN`, `chrX` and `chrY` are used (`1`, `X`, ... without `chr` also work). Other contigs
 	   (`chrM`, `chrUn_...`, `..._random`, `..._alt`, `..._fix`) are skipped. `chr1` applies to both homologs of chromosome 1, and so on;
-	   the last two chromosome sizes in the SDD/SDR header are always Y then X (see step 8).
+	   the last two chromosome sizes in the SDD/SDR header are always Y then X, or X and X for an XX genome (see step 8).
 
 	d. **Centromere file:** one or more rows per chromosome; several rows are merged into one span, from the smallest start to the largest end.
 	   The positions are taken in base pairs along the SDD/SDR file's own chromosomes. No cytobands are drawn.
@@ -198,8 +198,10 @@ https://hgdownload.soe.ucsc.edu/downloads.html), or the same columns written by 
 
 	c. Non-homologous/haploid chromosome sizes layout: 1,2,3,...,22,Y,X.
 
-In the SDD/SDR chromosome sizes header, please specify Y chromosome size before X. If the user passes two X chromosomes, the second one will be labeled as Y
-and will have an incorrect centromere position in the karyogram. 
+In the SDD/SDR chromosome sizes header, please specify Y chromosome size before X. For an XX genome, give the two X sizes in place of Y and X
+(e.g. 1,2,3,...,22,1,2,3,...,22,X,X): when the last two sizes differ by 0.1 Mbp or less, the karyogram draws both X homologs in one slot
+(the second with a dashed outline, like every second homolog) and no Y slot. The summary files list chromosomes by their position in the
+header, so the two X chromosomes are reported as separate chromosome numbers (e.g. 45 and 46 for a 46-chromosome genome).
 The plotter also works for any number of chromosomes, as long as the sizes follow one of the layouts above. The built-in `-kh` table only covers
 chromosomes 1-22, X and Y (others are drawn with the generic centromere); for other genomes use `-ko`, or `-ku` with a file that names every chromosome.
 

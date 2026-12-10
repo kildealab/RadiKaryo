@@ -358,6 +358,10 @@ private:
     // Name of the chromosome an original strand (SDR) or chromosome size entry (SDD) belongs to, e.g. "5", "X" or "Y", from the order of the file's
     // chromosome sizes (non-homologous, adjacent or split homologs; Y and X always last). Both homologs of chromosome 5 return "5".
     std::string chromosomeNameForStrand(int strandID, const std::vector<double>& chromosomeSizes);
+    // True when the last two chromosome sizes (normally Y then X) differ by at most sexChromosomeToleranceMbp: the genome is then XX, both
+    // strands are drawn as the two homologs of X in one slot and no Y slot is drawn.
+    static bool hasTwoXChromosomes(const std::vector<double>& chromosomeSizes);
+    static constexpr double sexChromosomeToleranceMbp = 0.1;
     bool getCentromereForOriginalStrand(int oldStrandID, const SDRmasterHeader& masterHeader, double&centromereStartBP, double& centromereEndBP);			// Check if original strand has centromere in the given range
 
     // Helper functions to modify the chromosome heights and widths to adjust for mutated content being carried over into this slot.

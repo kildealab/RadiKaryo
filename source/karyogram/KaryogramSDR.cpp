@@ -445,7 +445,8 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
     // Check if X and Y can fit in last row, if not, put in their own row
     const int sexChromosomeRow = (drawableGroups > 0) ? (drawableGroups - 1) / columns : 0;
     const int lastRowUsedCols = drawableGroups - sexChromosomeRow * columns;
-    const bool sexChromosomesFitInLastRow = (columns - lastRowUsedCols) >= 2;
+    const bool twoXChromosomes = hasTwoXChromosomes(sizes);			// XX genome: one X slot holding both X homologs, no Y slot
+    const bool sexChromosomesFitInLastRow = (columns - lastRowUsedCols) >= (twoXChromosomes ? 1 : 2);
 
     // Chromoplexy acentric-recombination slots and multi-origin ecDNA slots share ONE row sequence after X and Y. ecDNA slots continue filling any 
     // columns the chromoplexy slots left open in their last row before wrapping to a new row.
@@ -616,12 +617,84 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
             detailStrandNames[i + 1] = chromosome;
         }
     }
-    detailStrandNames[chromosomeCount - 1] = "Chromosome Y";			// Y and X are always the last two strands, in that order
-    detailStrandNames[chromosomeCount] = "Chromosome X";
+    detailStrandNames[chromosomeCount - 1] = twoXChromosomes ? "Chromosome X, homolog 1" : "Chromosome Y";	// Y and X are always the last two strands, in that order
+    detailStrandNames[chromosomeCount] = twoXChromosomes ? "Chromosome X, homolog 2" : "Chromosome X";
 
     // ----------------------------------------------------------------------------------------------------
     // Draw each numbered chromosome slot depending on chromosome sizes layout, X and Y will be drawn later
     // ----------------------------------------------------------------------------------------------------
+    // Draws both homologs of one chromosome side by side in a slot centred on groupCenterX (first homolog left, second right), each with its
+    // mutations, deletions and circles, and opens one zoomed-view slot per homolog titled "<chromosomeTitle>, homolog 1/2". Alters the cairo
+    // drawing and the detail slots. Returns the height of the taller homolog for the label, or maxRenderHeight when both slots are empty.
+    const auto drawHomologPairSlot = [&](int firstOldStrandID, int secondOldStrandID, double groupCenterX, double posY, const std::string& chromosomeTitle) -> double
+    {
+        // Cluster records for drawing only on mutated records, such that mutations are grouped according to their original strand location
+        // resolveSlotRecords() also leaves a slot empty (rather than synthesizing a false intact baseline) when a
+        // chromoplexy fusion elsewhere has fully consumed that strand.
+        const std::vector<const SDRdataRecord*> leftRecords = resolveSlotRecords(firstOldStrandID);	// First homolog
+        const std::vector<const SDRdataRecord*> rightRecords = resolveSlotRecords(secondOldStrandID);	// Second homolog
+
+
+        // Adjust the gap of the left and right homologs and their corresponding deletions/ecDNA depending on the actual width drawStackedMutations() will use.
+        double leftColumn2Width = chromosomeWidth;
+        double rightColumn2Width = chromosomeWidth;
+        // Adjust slot width to account for drawing of deleted segments and ecDNA beside the original chromosomes
+        const double leftStackWidth = computeSlotWidth(leftRecords, firstOldStrandID, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, leftColumn2Width);
+        const double rightStackWidth = computeSlotWidth(rightRecords, secondOldStrandID, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, rightColumn2Width);
+        double leftSlotCenterX = groupCenterX - leftStackWidth / 2.0 - homologGap / 2.0;
+        double rightSlotCenterX = groupCenterX + rightStackWidth / 2.0 + homologGap / 2.0;
+
+        // Moved-segment arrows are drawn on the LEFT of a chromosome, so on the second homolog they reach into the gap towards the first homolog and
+        // its circles. The second homolog is drawn once off-screen to measure how far its drawing reaches left of its slot, and the
+        // gap is widened by that much, so the arrows keep the usual homologGap from the first homolog's slot, like the first homolog's circles do.
+        if (!rightRecords.empty())
+        {
+            cairo_surface_t* probeSurface = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, nullptr);
+            cairo_t* probe = cairo_create(probeSurface);
+            drawStackedMutations(probe, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, secondOldStrandID);
+            cairo_destroy(probe);
+
+            double inkX = 0.0, inkY = 0.0, inkWidth = 0.0, inkHeight = 0.0;
+            cairo_recording_surface_ink_extents(probeSurface, &inkX, &inkY, &inkWidth, &inkHeight);
+            cairo_surface_destroy(probeSurface);
+
+            const double overhang = (rightSlotCenterX - rightStackWidth / 2.0) - inkX;	// How far the drawing reaches left of the slot
+
+            if (inkWidth > 0.0 && overhang > 2.0)					// Outlines alone stick out about a pixel; only arrows reach further
+            {
+                leftSlotCenterX -= overhang / 2.0;
+                rightSlotCenterX += overhang / 2.0;
+            }
+        }
+
+        // After checking for the presence of long deletions and ecDNA drawn beside the original chromosomes, draw them for the left and right homologs.
+        // And draw other mutations stacked on top of the original intact chromosome
+        if (!leftRecords.empty())
+        {
+            beginDetailSlot(chromosomeTitle + ", homolog 1", firstOldStrandID);
+            drawStackedMutations(cr, leftRecords, leftSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, firstOldStrandID);
+            endDetailSlot();
+        }
+
+        if (!rightRecords.empty())
+        {
+            beginDetailSlot(chromosomeTitle + ", homolog 2", secondOldStrandID);
+            drawStackedMutations(cr, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, secondOldStrandID);
+            endDetailSlot();
+        }
+
+        // Height of the taller homolog, for the label
+        if (!leftRecords.empty() || !rightRecords.empty())
+        {
+            return std::max(
+                computeMaxBarHeight(leftRecords, maxLengthMbp, maxRenderHeight, firstOldStrandID, masterHeader),
+                computeMaxBarHeight(rightRecords, maxLengthMbp, maxRenderHeight, secondOldStrandID, masterHeader)
+            );
+        }
+
+        return maxRenderHeight;
+    };
+
     for (int i = 0; i < drawableGroups; ++i)
     {
         int firstOldStrandID = 0;
@@ -653,71 +726,7 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
 	// Homologous chromosome sizes layout specified in SDR header
         if (hasHomologs)
         {
-
-	    // Cluster records for drawing only on mutated records, such that mutations are grouped according to their original strand location
-	    // resolveSlotRecords() also leaves a slot empty (rather than synthesizing a false intact baseline) when a
-	    // chromoplexy fusion elsewhere has fully consumed that strand.
-	    const std::vector<const SDRdataRecord*> leftRecords = resolveSlotRecords(firstOldStrandID);	// First homolog
-            const std::vector<const SDRdataRecord*> rightRecords = resolveSlotRecords(secondOldStrandID);	// Second homolog
-
-
-	    // Adjust the gap of the left and right homologs and their corresponding deletions/ecDNA depending on the actual width drawStackedMutations() will use.
-            double leftColumn2Width = chromosomeWidth;
-            double rightColumn2Width = chromosomeWidth;
-	    // Adjust slot width to account for drawing of deleted segments and ecDNA beside the original chromosomes
-            const double leftStackWidth = computeSlotWidth(leftRecords, firstOldStrandID, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, leftColumn2Width);
-            const double rightStackWidth = computeSlotWidth(rightRecords, secondOldStrandID, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, rightColumn2Width);
-            double leftSlotCenterX = groupCenterX - leftStackWidth / 2.0 - homologGap / 2.0;
-            double rightSlotCenterX = groupCenterX + rightStackWidth / 2.0 + homologGap / 2.0;
-
-            // Moved-segment arrows are drawn on the LEFT of a chromosome, so on the second homolog they reach into the gap towards the first homolog and
-            // its circles. The second homolog is drawn once off-screen to measure how far its drawing reaches left of its slot, and the
-            // gap is widened by that much, so the arrows keep the usual homologGap from the first homolog's slot, like the first homolog's circles do.
-            if (!rightRecords.empty())
-            {
-                cairo_surface_t* probeSurface = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, nullptr);
-                cairo_t* probe = cairo_create(probeSurface);
-                drawStackedMutations(probe, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, secondOldStrandID);
-                cairo_destroy(probe);
-
-                double inkX = 0.0, inkY = 0.0, inkWidth = 0.0, inkHeight = 0.0;
-                cairo_recording_surface_ink_extents(probeSurface, &inkX, &inkY, &inkWidth, &inkHeight);
-                cairo_surface_destroy(probeSurface);
-
-                const double overhang = (rightSlotCenterX - rightStackWidth / 2.0) - inkX;	// How far the drawing reaches left of the slot
-
-                if (inkWidth > 0.0 && overhang > 2.0)					// Outlines alone stick out about a pixel; only arrows reach further
-                {
-                    leftSlotCenterX -= overhang / 2.0;
-                    rightSlotCenterX += overhang / 2.0;
-                }
-            }
-
-	    // After checking for the presence of long deletions and ecDNA drawn beside the original chromosomes, draw them for the left and right homologs.
-	    // And draw other mutations stacked on top of the original intact chromosome
-            if (!leftRecords.empty())
-            {
-                beginDetailSlot("Chromosome " + std::to_string(i + 1) + ", homolog 1", firstOldStrandID);
-                drawStackedMutations(cr, leftRecords, leftSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, firstOldStrandID);
-                endDetailSlot();
-            }
-
-            if (!rightRecords.empty())
-            {
-                beginDetailSlot("Chromosome " + std::to_string(i + 1) + ", homolog 2", secondOldStrandID);
-                drawStackedMutations(cr, rightRecords, rightSlotCenterX, posY, chromosomeWidth, maxLengthMbp, maxRenderHeight, masterHeader, secondOldStrandID);
-                endDetailSlot();
-            }
-
-	    // Add a label
-            if (!leftRecords.empty() || !rightRecords.empty())
-            {
-                labelHeight = std::max(
-                    computeMaxBarHeight(leftRecords, maxLengthMbp, maxRenderHeight, firstOldStrandID, masterHeader),
-                    computeMaxBarHeight(rightRecords, maxLengthMbp, maxRenderHeight, secondOldStrandID, masterHeader)
-                );
-            }
-
+            labelHeight = drawHomologPairSlot(firstOldStrandID, secondOldStrandID, groupCenterX, posY, "Chromosome " + std::to_string(i + 1));
         }
 
 	// Non-homologous chromosome sizes layout specified by the user in the SDR header (simpler, do not need to adjust gap between homologs for possible long deletions)
@@ -757,7 +766,18 @@ bool Karyogram::renderSDRkaryogram(					// Function to draw a karyogram of the r
     // -------------------------------------------------------------------------------------------------------------
     // Drawing X and Y groups, placed at the end of last row if there's room, otherwise they're given their own row.
     // -------------------------------------------------------------------------------------------------------------
-    if (chromosomeCount >= 2)
+    if (chromosomeCount >= 2 && twoXChromosomes)				// XX genome: both X homologs in one slot, the first free column of the sex row
+    {
+        const int xChromCol = sexChromosomesFitInLastRow ? lastRowUsedCols : 0;
+        const double xCenterPosX = (xChromCol * colWidth) + (colWidth / 2.0);
+        const double xLabelHeight = drawHomologPairSlot(chromosomeCount - 1, chromosomeCount, xCenterPosX, rowTop[sexRow], "Chromosome X");
+
+        cairo_set_source_rgb(cr, 0.1, 0.1, 0.1);
+        cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+        cairo_set_font_size(cr, 16.0);
+        drawChromosomeLabel(cr, "X", xCenterPosX - 10.0, rowTop[sexRow] + xLabelHeight + 25.0, {chromosomeCount - 1, chromosomeCount});
+    }
+    else if (chromosomeCount >= 2)
     {
 	// Determine positions of X and Y chromosomes depeding on the number of chromosomes specified.
         const double sexChromPosY = rowTop[sexRow];

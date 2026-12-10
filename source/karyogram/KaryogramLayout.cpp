@@ -1476,9 +1476,26 @@ bool loadUserGenomeAnnotation(
 }
 
 
+// Returns true when the genome has two X chromosomes instead of Y and X: the last two chromosome sizes, where Y then X are expected, are the
+// same within sexChromosomeToleranceMbp. A Y is always far shorter than an X, so an XY genome never matches. Alters nothing.
+bool Karyogram::hasTwoXChromosomes(
+    const std::vector<double>& chromosomeSizes)							// Chromosome count followed by the chromosome sizes in Mbp, as given in the SDD/SDR header
+{
+    const int chromosomeCount = chromosomeSizes.empty() ? 0 : static_cast<int>(chromosomeSizes[0]);
+
+    if (chromosomeCount < 2 || chromosomeSizes.size() != static_cast<size_t>(chromosomeCount + 1))
+    {
+        return false;
+    }
+
+    return std::abs(chromosomeSizes[chromosomeCount - 1] - chromosomeSizes[chromosomeCount]) <= sexChromosomeToleranceMbp;
+}
+
+
 // Returns the chromosome name ("1", "2", ..., "X", "Y") of a strand, i.e. of an index into the file's chromosome sizes, so annotation tables
 // can be looked up by name. Follows the layout of the sizes: non-homologous [count,1,2,...,N,Y,X], adjacent homologs [count,1,1,2,2,...,Y,X]
-// or split homologs [count,1,2,...,N,1,2,...,N,Y,X]. Returns an empty name for an index outside the list.
+// or split homologs [count,1,2,...,N,1,2,...,N,Y,X]; an XX genome (see hasTwoXChromosomes) names both last strands "X". Returns an empty
+// name for an index outside the list.
 std::string Karyogram::chromosomeNameForStrand(
     int strandID,										// Index into chromosomeSizes, 1 to the chromosome count
     const std::vector<double>& chromosomeSizes)							// Chromosome count followed by the chromosome sizes, as given in the SDD/SDR header
@@ -1492,7 +1509,7 @@ std::string Karyogram::chromosomeNameForStrand(
 
     if (chromosomeCount >= 2 && strandID == chromosomeCount - 1)				// Y and X are always the last two strands, in that order
     {
-        return "Y";
+        return hasTwoXChromosomes(chromosomeSizes) ? "X" : "Y";				// An XX genome lists its first X where Y would be
     }
 
     if (chromosomeCount >= 2 && strandID == chromosomeCount)
