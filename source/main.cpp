@@ -911,6 +911,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
 		if (!output.saveFiles())					// Default: generate in memory and show in the web viewer
 		{
 		    KaryogramImage image;
+		    image.input = KaryogramInput::SDR;						// Zoomed view shows mutation symbols
 		    image.label = "Cell " + std::to_string(subHeader.cellID);
 		    image.filename = cellKaryogramPath.filename().string();
 
@@ -1041,6 +1042,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
     	    if (!output.saveFiles())					// Default: generate in memory and show in the web viewer
     	    {
     	        KaryogramImage image;
+    	        image.input = KaryogramInput::SDD;						// Zoomed view shows damage symbols
     	        image.label = "Cell " + std::to_string(cellID);
     	        image.filename = karyogramPath.filename().string();
 

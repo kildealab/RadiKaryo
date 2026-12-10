@@ -81,8 +81,15 @@ struct KaryogramDetailSlot                      // Everything drawn for one homo
     bool sisterChromatids = false;              // SDD: the two pieces are the sister chromatids of one replicated homolog, drawn joined.
 };
 
+enum class KaryogramInput                       // Type of input file a karyogram was drawn from: picks the zoomed view's symbols, summary and hints.
+{
+    SDR,                                        // Mutations: chromosome, centromere, reversed segment, moved segment, ecDNA.
+    SDD                                         // Damage: chromosome, double-strand break, single-strand break, base damage, centromere.
+};
+
 struct KaryogramImage                           // One karyogram to show in the web viewer.
 {
+    KaryogramInput input = KaryogramInput::SDR; // Input file type the karyogram was drawn from.
     std::string label;                          // Shown in the cell list, e.g. "Cell 0".
     std::string filename;                       // Name used for downloads from the viewer, e.g. "cell0_karyogram.png" (the extension is swapped to .svg for SVG downloads).
     std::vector<unsigned char> svgBytes;        // Vector image (KaryogramFormat::SVG): shown in the viewer, stays sharp at any zoom level, offered as SVG download.

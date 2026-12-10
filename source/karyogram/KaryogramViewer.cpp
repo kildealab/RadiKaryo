@@ -484,6 +484,7 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 
         html << " ],\n    popupNote: " << jsString(image.popupNote)
              << ",\n    popupEmptyText: " << jsString(image.popupEmptyText)
+             << ",\n    input: " << (image.input == KaryogramInput::SDD ? "'SDD'" : "'SDR'")		// Picks the zoomed view's symbols, summary and hints
              << ",\n    detailSlots: " << detailSlotsJs(image.detailSlots) << " },\n";
     }
 
@@ -779,6 +780,9 @@ function openInsertions(piece) {
 }
 
 // Opens the zoomed view of one homolog slot of the karyogram shown, fitted to the window. Alters the view state and shows the overlay.
+// Tells whether the shown karyogram was drawn from an SDD file (damage) rather than an SDR file (mutations). Alters nothing.
+function isSDD() { return karyograms[current].input === 'SDD'; }
+
 function openDetail(slotIndex) {
   dSlot = karyograms[current].detailSlots[slotIndex];
   if (!dSlot) return;
@@ -792,7 +796,7 @@ function openDetail(slotIndex) {
   closePopup();
   document.getElementById('detailTitle').textContent = TITLE;    // The SDD/SDR file; the cell and homolog are in the title row of the view
   document.getElementById('detailCell').textContent = '';
-  const sdd = dSlot.pieces.some((p) => p.damages.length);
+  const sdd = isSDD();
   document.getElementById('detailHint').textContent = 'Scroll or pinch to zoom at the cursor · drag to move along the homolog · '
     + (sdd ? 'point at (or tap) a damage site for its breaks and base damages · the ruler gives the position from the p-arm end'
            : 'point at any stretch of a chromosome for the chromosome it came from and its span · click a blue pointer to zoom to that indel · ecDNA and rings are drawn as circles sized by their length, not to the ruler scale (point at them too) · the ruler gives the position along each piece, from its top end');
@@ -1319,7 +1323,7 @@ const D_LEGEND_WIDTH = 240;                 // Width of the symbol legend left o
 // moved segment and ecDNA (as on the karyogram); for SDD chromosome, double-strand break, single-strand break and centromere. Symbols are white with a black outline
 // (centromere gray, moved-segment arrow red) and are drawn as in the zoomed view. Alters the SVG only.
 function legendItems() {
-  return dSlot.pieces.some((p) => p.damages.length) ? ['Chromosome', 'Double-Strand Break', 'Single-Strand Break', 'Base Damage', 'Centromere']
+  return isSDD() ? ['Chromosome', 'Double-Strand Break', 'Single-Strand Break', 'Base Damage', 'Centromere']
                                                    : ['Chromosome', 'Centromere', 'Reversed Segment', 'Moved Segment', 'ecDNA'];
 }
 function drawDetailLegend(svg, x, y, row = D_LEGEND_ROW) {
@@ -1392,7 +1396,7 @@ function slotCounts(slot) {
 function drawDetailSummary(svg, x, y) {
   const counts = slotCounts(dSlot);
   if (!counts) return y;
-  const sdd = dSlot.pieces.some((p) => p.damages.length);
+  const sdd = isSDD();
   const note = karyograms[current].popupNote ? ['Events involving several', 'chromosomes count on each.'] : [];
   const rows = counts.length ? counts.length : 1, lastRowY = y + 46 + 20 * (rows - 1), noteY = lastRowY + 26;
   const height = (note.length ? noteY + 14 * (note.length - 1) : lastRowY) + 14 - y;
@@ -1635,7 +1639,7 @@ function segmentTipAt(clientX, clientY) {
   const circle = circleTipAt(px, py);
   if (circle) return circle;
   const column = dColumns.find((c) => !c.piece.circular && px >= c.x && px <= c.x + D_WIDTH);
-  if (!column || column.piece.damages.length) return null;
+  if (!column || isSDD()) return null;
   const piece = column.piece, segs = piece.segs, at = dTop + py * dMbpPerPx, slack = 1.5 * dMbpPerPx;
   if (at < 0 || at > piece.len) return null;
   // Every stretch can be aimed at over at least D_MIN_HIT_PX of screen, centred on it, so a white gap or a reversed stretch of a few bases
