@@ -28,7 +28,7 @@ using namespace radikaryo;
 namespace
 {
     //------------------------------------------------------------------------------------------------------
-    // This function is used to print the ASCII-art name of the program in the beginning of the output. (Font:Roman)
+    // This function is used to print the ASCII-art name of the program in the beginning of the output. (Font: Roman, letters redrawn with the DNA bases A, T, G and C)
     // It alters nothing; it only writes the framed name to the terminal.
     //------------------------------------------------------------------------------------------------------
     void ascii_art(){
@@ -36,15 +36,15 @@ namespace
              <<"|                                                                                                      |\n"
              <<"|                                                                                                      |\n"
              <<"|                                                                                                      |\n"
-             <<"|    ooooooooo.                   .o8   o8o  oooo    oooo                                              |\n"
-             <<"|    `888   `Y88.                \"888   `\"'  `888   .8P'                                               |\n"
-             <<"|     888   .d88'  .oooo.    .oooo888  oooo   888  d8'     .oooo.   oooo d8b oooo    ooo  .ooooo.      |\n"
-             <<"|     888ooo88P'  `P  )88b  d88' `888  `888   88888[      `P  )88b  `888\"\"8P  `88.  .8'  d88' `88b     |\n"
-             <<"|     888`88b.     .oP\"888  888   888   888   888`88b.     .oP\"888   888       `88..8'   888   888     |\n"
-             <<"|     888  `88b.  d8(  888  888   888   888   888  `88b.  d8(  888   888        `888'    888   888     |\n"
-             <<"|    o888o  o888o `Y888\"\"8o `Y8bod88P\" o888o o888o  o888o `Y888\"\"8o d888b        .8'     `Y8bod8P'     |\n"
-             <<"|                                                                            .o..P'                    |\n"
-             <<"|                                                                            `Y8P'                     |\n"
+             <<"|    CCCCCCCCC.                   .CA   CTC  CCCC    CCCC                                              |\n"
+             <<"|    `ATA   `TTA.                \"TAT   `\"'  `ATA   .TT'                                               |\n"
+             <<"|     ATA   .GTA'  .CCCC.    .CCCCTAT  CCCC   ATA  GT'     .CCCC.   CCCC GAG CCCC    CCC  .CCCCC.      |\n"
+             <<"|     ATACCCTAT'  `T  )TAG  GTA' `TAT  `ATA   TATAT[      `T  )ATG  `ATA\"\"TT  `AT.  .A'  GTA' `TAG     |\n"
+             <<"|     ATA`TAG.     .CT\"TAT  ATA   TAT   ATA   TAT`ATG.     .CT\"ATA   TAT       `AT..A'   TAT   ATA     |\n"
+             <<"|     ATA  `TAG.  GT(  ATA  TAT   ATA   TAT   ATA  `TAG.  GT(  ATA   TAT        `ATA'    TAT   ATA     |\n"
+             <<"|    CATAC  CTATC `TATA\"\"TC `TAGCGTAT\" CTATC CATAC  CTATC `TATA\"\"TC GATAG        .T'     `TAGCGTT'     |\n"
+             <<"|                                                                            .C..T'                    |\n"
+             <<"|                                                                            `TAT'                     |\n"
              <<"|                                                                                                      |\n"
              <<"|                                                                                                      |\n"
              <<"|                                                                                                      |\n"
