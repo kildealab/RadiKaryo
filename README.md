@@ -587,6 +587,8 @@ if (radikaryo::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyog
 
 Web application written in Python (version 3.13) with FastHTML.
 
+All code stored in the RadiKaryo-web folder of this repository.
+
 ### Requirements ###
 * Since the web application is written in Python with the package and project manager [uv](https://docs.astral.sh/uv/), it is recommended to install and use uv.
 * A compiled [RadiKaryo](https://github.com/kildealab/RadiKaryo) executable.
