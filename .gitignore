@@ -19,3 +19,31 @@ aqpmc*
 
 # Ignore the SDR files from Zhenlun's github
 Zhenlun\ SDRs/
+
+
+## ---------------------------------------------- ##
+## 	RadiKaryo-web file
+## ---------------------------------------------- ## 
+# Python-generated files
+RadiKaryo-web/__pycache__/
+RadiKaryo-web/*.py[oc]
+RadiKaryo-web/build/
+RadiKaryo-web/dist/
+RadiKaryo-web/wheels/
+RadiKaryo-web/*.egg-info
+
+# RadiKaryo executable - must be built on the user's machine
+RadiKaryo-web/src/RadiKaryo/executable/radikaryo
+
+# Extra information on how to use the website
+RadiKaryo-web/src/extra_guide.md
+RadiKaryo-web/DEPLOY.md
+
+# Virtual environments
+RadiKaryo-web/.venv
+RadiKaryo-web/.env
+
+RadiKaryo-web/.idea/
+RadiKaryo-web/.sesskey
+RadiKaryo-web/other/
+RadiKaryo-web/temp/

@@ -582,6 +582,43 @@ if (radikaryo::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyog
 | `bool openInBrowser(htmlPath)` | Opens the file in the default browser (`xdg-open` on Linux, `open` on macOS, `start` on Windows, the Windows browser from WSL). Returns `false` if it could not. |
 | `bool writeZipArchive(entries, zipPath)` | Writes `entries` (`std::vector<std::pair<std::string, std::vector<unsigned char>>>`, each a file name and its contents) into one uncompressed zip file at `zipPath`. This is how the CLI writes `--save-zip`. Returns `false` on failure. |
 
+
+## RadiKaryo web
+
+Web application written in Python (version 3.13) with FastHTML.
+
+### Requirements ###
+* Since the web application is written in Python with the package and project manager [uv](https://docs.astral.sh/uv/), it is recommended to install and use uv.
+* A compiled [RadiKaryo](https://github.com/kildealab/RadiKaryo) executable.
+
+### Installation ###
+1. Install dependencies.
+   ```bash
+   cd RadiKaryo-web
+   uv sync
+   ```
+2. Create a folder on your server to save temporary files (uploaded sdr or sdd files and the generated html files).
+3. Configure environment.
+   ```bash
+   cp .env.example .env
+   # Edit .env and set:
+   TEMP_FOLDER=
+   PORT=
+   ```
+   _Note: You may want to keep the original .env_template files for Git update compatibility._
+4. Copy the radikaryo executable file to the folder RadiKaryo/executable/\
+_Note: A symlink won't work. This is a limitation of the Python package subprocess._
+5. Run the web application.
+     ```bash
+   # Go to the source folder
+   cd src
+
+   #Start the fasthtml uvicorn development server
+    uv run radikaryo-web.py
+   ```
+Open http://localhost:5001
+
+
 ## Citations
 
 [1] <span id="ref-1"></span>Schuemann, J., McNamara, A. L., Warmenhoven, J. W., Henthorn, N. T., Kirkby, K. J., Merchant, M. J., Ingram, S., Paganetti, H., Held, K. D., Ramos-Mendez, J., Faddegon, B., Perl, J., Goodhead, D. T., Plante, I., Rabus, H., Nettelbeck, H., Friedland, W., Kundrát, P., Ottolenghi, A., Baiocco, G., … McMahon, S. J. (2019). A New Standard DNA Damage (SDD) Data Format. Radiation research, 191(1), 76–92. https://doi.org/10.1667/RR15209.1
