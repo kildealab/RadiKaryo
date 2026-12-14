@@ -1246,7 +1246,7 @@ function drawDetailPiece(svg, piece, x, h, sister) {
 
 
 // ------------------------------------------------------------
-// Cytobands (only when the karyograms were drawn with cytobands, e.g. -kh): a band-only chromosome to the right of each piece in the zoomed view
+// Cytobands (only when the karyograms were drawn with cytobands, e.g. -k --hs1): a band-only chromosome to the right of each piece in the zoomed view
 // ------------------------------------------------------------
 const D_BAND_W = 20, D_BAND_GAP = 18, D_BAND_ROOM = D_BAND_GAP + D_BAND_W + 72;   // Strip, its gap from the piece, and room for band names
 const BAND_FILL = { 0: '#ffffff', 1: '#d9d9d9', 2: '#a6a6a6', 3: '#6e6e6e', 4: '#1a1a1a', a: '#c0504d', v: '#c9d7ee', s: '#c9d7ee' };

@@ -147,8 +147,17 @@ struct GenomeAnnotation                         // Centromeres and cytobands of 
     }
 };
 
-// The built-in T2T-CHM13v2.0 cytobands (humanCytobands in KaryogramLayout.cpp), with centromeres from their acen bands, drawn when the user passes -kh.
-const GenomeAnnotation& humanGenomeAnnotation();
+// The built-in human genome builds: UCSC cytoband tables kept in KaryogramLayout.cpp, centromeres taken from their acen bands.
+enum class HumanGenomeBuild
+{
+    T2T_CHM13v2,        // T2T-CHM13v2.0 (UCSC hs1), -k --hs1
+    GRCh38,             // GRCh38 (UCSC hg38), -k --hg38
+    GRCh37              // GRCh37 (UCSC hg19), -k --hg19
+};
+
+// The cytobands of one built-in human build, with centromeres from their acen bands. Without a build: T2T-CHM13v2.0, as drawn by -k --hs1
+// and by the bool humanGenome overloads of the Karyogram class.
+const GenomeAnnotation& humanGenomeAnnotation(HumanGenomeBuild build = HumanGenomeBuild::T2T_CHM13v2);
 
 // Reading UCSC-style centromere and cytoband files (KaryogramLayout.cpp). Both read tab-separated, comma-separated or space-separated text:
 // '#' lines and a header row are skipped, the chromosome is the first field starting with "chr" (else the first field), and the next two
@@ -163,7 +172,7 @@ bool loadCentromereFile(const std::string& path, GenomeAnnotation& annotation);
 // bands sorted from the p-arm end. Unknown stains are drawn as gneg.
 bool loadCytobandFile(const std::string& path, GenomeAnnotation& annotation);
 
-// Builds the annotation for -ku from exactly one of the user's files (the other path empty). A centromere file sets only the centromeres
+// Builds the annotation for -k -u from exactly one of the user's files (the other path empty). A centromere file sets only the centromeres
 // (in bp along the SDD/SDR chromosome) and draws no cytobands. A cytoband file sets the cytobands and, from their acen bands, the centromeres,
 // both scaled to the SDD/SDR chromosome size (reference length = end of the last band). Returns false if no file, both files, or a file failed.
 bool loadUserGenomeAnnotation(const std::string& centromerePath, const std::string& cytobandPath, GenomeAnnotation& annotation);
@@ -204,7 +213,7 @@ public:
 	const std::vector<double>& doseOrFluence,	// Look at SDD header for dose or fluence to be summarized in Karyogram.
 	const std::vector<int>& incidentParticles,	// Look at SDD header for 'Incident Particles' to be summarized in karyogram.
 	const std::vector<Exposure>& exposures,		// Loop through Exposures object to label chromosome IDs onto the karyogram
-	bool humanGenome,				// -kh (true): T2T-CHM13v2.0 centromeres, and cytobands in the zoomed view. -ko (false): generic centromeres at 49-51% of each chromosome, no cytobands.
+	bool humanGenome,				// -k --hs1 (true): T2T-CHM13v2.0 centromeres, and cytobands in the zoomed view. -k -g (false): generic centromeres at 49-51% of each chromosome, no cytobands.
         const std::string& outputFilename,		// Specify generic output file name combining the input file prefix with the suffix "_karyogram.png"
         KaryogramFormat format = KaryogramFormat::PNG	// File format: PNG by default, or SVG (vector image, e.g. for "_karyogram.svg").
     );
@@ -212,7 +221,7 @@ public:
     bool generateSDRkaryogram(				// Function to generate the karyogram of the rearrangements in an SDR file
 	const SDRmasterHeader& masterHeader,		// One master header per SDR file containing most importantly the sizes of the original chromosomes before mutations
 	const SDRsubHeader& subHeader,			// One subheader per cell in the SDR file, iterate through each subheader for each cell
-	bool humanGenome,				// -kh (true): T2T-CHM13v2.0 centromeres and cytobands. -ko (false): generic centromeres, no cytobands.
+	bool humanGenome,				// -k --hs1 (true): T2T-CHM13v2.0 centromeres and cytobands. -k -g (false): generic centromeres, no cytobands.
 	const std::string& outputFilename,		// Output file names for the summary file and the karyogram drawing.
 	KaryogramFormat format = KaryogramFormat::PNG	// File format: PNG by default, or SVG (vector image).
     );
@@ -238,8 +247,8 @@ public:
 	KaryogramFormat format = KaryogramFormat::PNG
     );
 
-    // Overloads drawing with any annotation instead of -kh/-ko: e.g. one read by loadUserGenomeAnnotation() (-ku), humanGenomeAnnotation() (-kh)
-    // or an empty GenomeAnnotation() (-ko). Same drawing as above.
+    // Overloads drawing with any annotation instead of -k --hs1/-k -g: e.g. one read by loadUserGenomeAnnotation() (-k -u), humanGenomeAnnotation() (-k --hs1)
+    // or an empty GenomeAnnotation() (-k -g). Same drawing as above.
     bool generateSDDkaryogram(const std::vector<double>& chromosomeSizes, const std::vector<double>& cellCyclePhase, const std::vector<double>& doseOrFluence,
         const std::vector<int>& incidentParticles, const std::vector<Exposure>& exposures, const GenomeAnnotation& annotation,
         const std::string& outputFilename, KaryogramFormat format = KaryogramFormat::PNG);
@@ -251,7 +260,7 @@ public:
     bool generateSDRkaryogram(const SDRmasterHeader& masterHeader, const SDRsubHeader& subHeader, const GenomeAnnotation& annotation,
         std::vector<unsigned char>& imageBytes, KaryogramFormat format = KaryogramFormat::PNG);
 
-    // Prints warnings, once per input file, about how a user annotation (-ku) fits the file's chromosomes (chromosomeSizes: count, then sizes in
+    // Prints warnings, once per input file, about how a user annotation (-k -u) fits the file's chromosomes (chromosomeSizes: count, then sizes in
     // Mbp): chromosomes the annotation has no centromere (or, for a cytoband file, no cytobands) for, sizes that differ from the cytoband file's
     // chromosome lengths by more than 1%, and centromere-file centromeres that end past the file's chromosome. Changes nothing.
     void warnAboutAnnotation(const GenomeAnnotation& annotation, const std::vector<double>& chromosomeSizes);
