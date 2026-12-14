@@ -40,8 +40,9 @@ void Karyogram::drawSDDsummary(                                            // Bo
 
 
     // --------------------------------------------------
-    // Count DSBs and SSBs
+    // Count base damages, SSBs and DSBs
     // --------------------------------------------------
+    int numberOfBaseDamages = 0;
     int numberOfDSBs = 0;
     int numberOfSSBs = 0;
 
@@ -55,6 +56,7 @@ void Karyogram::drawSDDsummary(                                            // Bo
             }
 
             numberOfSSBs += damage.damageType.numSingleBackboneBreaks;
+            numberOfBaseDamages += damage.damageType.numBaseDamages;   // Same total as the summary file's per-exposure "Base damages" line
         }
     }
 
@@ -155,18 +157,39 @@ void Karyogram::drawSDDsummary(                                            // Bo
 
 
     // --------------------------------------------------
-    // THIRD ROW
+    // THIRD ROW: base damages, SSBs and DSBs
     // --------------------------------------------------
+    // Base damages is left aligned, SSBs is centered in the box, and DSBs is right aligned,
+    // using the drawn text widths and the same 15 px padding on both sides of the box.
+
+    const std::string baseDamagesText = "Base Damages: " + std::to_string(numberOfBaseDamages);
+    const std::string ssbText = "SSBs: " + std::to_string(numberOfSSBs);
+    const std::string dsbText = "DSBs: " + std::to_string(numberOfDSBs);
+
+    cairo_text_extents_t ssbExtents;
+    cairo_text_extents_t dsbExtents;
+    cairo_text_extents(cr, ssbText.c_str(), &ssbExtents);
+    cairo_text_extents(cr, dsbText.c_str(), &dsbExtents);
+
+    const double rowPadding = 15.0;
+    const double baseDamagesX = summaryX + rowPadding;
+    const double ssbX = summaryX + (summaryWidth - ssbExtents.x_advance) / 2.0;
+    const double dsbX = summaryX + summaryWidth - rowPadding - dsbExtents.x_advance;
+
+    // Base damages
+    cairo_move_to(cr, baseDamagesX, thirdRowY);
+
+    cairo_show_text(cr, baseDamagesText.c_str());
 
     // SSBs
-    cairo_move_to(cr, summaryX + 15.0, thirdRowY);
+    cairo_move_to(cr, ssbX, thirdRowY);
 
-    cairo_show_text(cr, ("SSBs: " + std::to_string(numberOfSSBs)).c_str());
+    cairo_show_text(cr, ssbText.c_str());
 
     // DSBs
-    cairo_move_to(cr, summaryX + 470.0, thirdRowY);
+    cairo_move_to(cr, dsbX, thirdRowY);
 
-    cairo_show_text(cr, ("DSBs: " + std::to_string(numberOfDSBs)).c_str());
+    cairo_show_text(cr, dsbText.c_str());
 }
 
 
