@@ -118,9 +118,10 @@ main form .choices.genomes > label:nth-child(5) { grid-column: 4 / span 2; justi
 #annotation-drop.over { border-color: var(--pico-primary); background: var(--pico-primary-focus); }
 #annotation-drop input[type=file] { width: auto; margin: 0; }
 
-/* RadiKaryo's warnings in the result box */
-#result .notes { margin-top: 1rem; }
+/* RadiKaryo's warnings in the result box, above its buttons */
+#result .notes { margin-bottom: 1rem; }
 #result .notes p { margin-bottom: 0.25rem; }
+#result .notes pre { white-space: pre-wrap; }            /* Long warnings wrap instead of scrolling sideways */
 
 /* "Draw karyograms" while something it needs is missing (input.js greys it out): grey instead of pale blue */
 #draw:disabled { background-color: var(--pico-secondary-background); border-color: var(--pico-secondary-border);
@@ -141,3 +142,14 @@ dialog#viewer-overlay[open] { display: flex; flex-direction: column; justify-con
 .viewer-tools button { margin: 0; padding: 0.1rem 0.7rem; font-size: 1.4rem; line-height: 1.2; }
 #viewer-frame { flex: 1; width: 100%; border: none; margin: 0; }
 body.viewer-open { overflow: hidden; }
+
+/* Results overlay tabs ("Karyograms" / "Summary") in its title bar: two buttons side by side, the one showing filled
+   in, the other outlined; the summary text fills the panel */
+.overlay-tabs { display: flex; gap: 0.5rem; }
+.overlay-tabs button { margin: 0; padding: 0.35rem 1.1rem; border: 1px solid var(--pico-primary);
+  border-radius: var(--pico-border-radius); background: transparent; color: var(--pico-primary); box-shadow: none; }
+.overlay-tabs button:hover { background: var(--pico-primary-focus); }
+.overlay-tabs button[aria-selected=true] { background: var(--pico-primary-background); border-color: var(--pico-primary-background);
+  color: var(--pico-primary-inverse); font-weight: 600; }
+#summary-text { flex: 1; margin: 0; max-height: none; border-radius: 0; padding: 1rem 1.5rem; overflow: auto; }
+#viewer-frame[hidden], #summary-text[hidden] { display: none; }

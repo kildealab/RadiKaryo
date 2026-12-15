@@ -206,7 +206,7 @@ def get(session):
                 # Greyed out by input.js until data, a file type and a genome (and, for User-defined, the kind and
                 # file) are given; the line under it says what is still missing. Without JavaScript it stays
                 # clickable and /run reports what is missing.
-                Button("Draw karyograms", type="submit", id="draw"),
+                Button("Submit", type="submit", id="draw"),
                 P(id="draw-hint"),
                 Span("Drawing karyograms...", id="busy", cls="htmx-indicator", aria_busy="true"),
             ),
@@ -216,14 +216,19 @@ def get(session):
         # RadiKaryo version, just above the footer's divider line (left out if the executable could not be asked)
         *([P(f"RadiKaryo version {RADIKARYO_VERSION}", cls="version-line")] if RADIKARYO_VERSION else []),
         site_footer(),
-        # Karyogram viewer overlay: input.js puts the viewer in the frame and opens it.
+        # Results overlay: two tabs, the karyogram viewer (in a frame) and the summary file (as text). input.js fills
+        # and opens it after a run, and switches tabs.
         Dialog(
-            Div(Strong("Karyogram viewer"),
-                Div(A("Open in new tab", id="viewer-newtab", href="#", target="_blank", rel="noopener"),
-                    Button("\u00d7", type="button", id="viewer-close", aria_label="Close viewer", cls="secondary"),
+            Div(Div(Button("Karyograms", type="button", cls="overlay-tab", data_tab="viewer"),
+                    Button("Summary", type="button", cls="overlay-tab", data_tab="summary"),
+                    cls="overlay-tabs", role="tablist"),
+                Div(A("Download summary file", id="summary-download", href="#", hidden=True),
+                    A("Open in new tab", id="viewer-newtab", href="#", target="_blank", rel="noopener"),
+                    Button("\u00d7", type="button", id="viewer-close", aria_label="Close results", cls="secondary"),
                     cls="viewer-tools"),
                 cls="viewer-bar"),
             Iframe(id="viewer-frame", title="Karyogram viewer"),
+            Pre(id="summary-text", hidden=True),
             id="viewer-overlay",
         ),
         Script(src=f"/input.js?v={static_version('input.js')}"),
@@ -338,18 +343,21 @@ async def run(req):
 
     return Article(
         Header(Strong("Karyograms ready")),
+        # RadiKaryo's warnings, above the buttons so they are read first, e.g. chromosome sizes that differ from the
+        # cytoband file's by more than 1%. The box is only there when RadiKaryo gave warnings.
+        Div(Pre(messages), cls="notes") if messages else "",
         Div(
-            # input.js opens the viewer in the overlay on top of this page; without JavaScript the link opens a new tab.
+            # input.js opens the results overlay on top of this page, with a "Karyograms" tab (the viewer) and a
+            # "Summary" tab (the summary file); without JavaScript the link opens the viewer in a new tab.
             A("Open karyogram viewer", href=f"/jobs/{job_id}/viewer", target="_blank", role="button",
-              cls="open-viewer"),
+              cls="open-results", data_viewer=f"/jobs/{job_id}/viewer",
+              data_summary=f"/jobs/{job_id}/summary" if found_summary else ""),
             A("Download summary file", href=f"/jobs/{job_id}/summary", role="button", cls="secondary outline")
             if found_summary else "",
             cls="actions",
         ),
-        # RadiKaryo's warnings, e.g. chromosome sizes that differ from the cytoband file's by more than 1%.
-        Div(P(Strong("Notes from RadiKaryo")), Pre(messages), cls="notes") if messages else "",
-        Footer(Small(f"The viewer opens on top of this page and has its own PNG/SVG downloads. "
-                     f"These results are deleted from the server after {KEEP_MINUTES} minutes.")),
+        Footer(Small(f"The viewer opens on top of this page, with the summary in its second tab, and has its own "
+                     f"PNG/SVG downloads. These results are deleted from the server after {KEEP_MINUTES} minutes.")),
     )
 
 
@@ -375,11 +383,14 @@ def viewer(job_id: str):
 
 
 @rt('/jobs/{job_id}/summary', methods=['GET'])
-def summary(job_id: str):
+def summary(job_id: str, req):
     folder = get_user_folder(job_id)
     found, summary_path = get_summary(folder) if folder else (False, None)
     if not found:
         return expired_page()
+    # ?view=1: shown in the overlay's Summary tab (or a new tab) instead of downloaded.
+    if req.query_params.get("view"):
+        return FileResponse(summary_path, media_type="text/plain; charset=utf-8")
     return FileResponse(summary_path, media_type="text/plain", filename=summary_path.name)
 
 
