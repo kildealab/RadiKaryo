@@ -117,7 +117,7 @@ function updateDrawButton() {
   document.getElementById('draw-hint').textContent =
     missing ? missing
     : submitted && ready ? 'Submitted: open the karyogram viewer or download the summary file below. ' +
-                           'Change the data or genome to draw again.'
+                           'Change the data or genome to submit again.'
     : '';
 }
 function formChanged() { submitted = false; updateDrawButton(); }
@@ -139,3 +139,49 @@ new MutationObserver(() => {
   if (!draw.disabled && (submitted || missingForDraw() !== '')) updateDrawButton();
 }).observe(document.getElementById('draw'), { attributes: true, attributeFilter: ['disabled'] });
 updateDrawButton();
+
+// Results overlay, opened by "Open karyogram viewer". Two tabs:
+// "Karyograms" (the viewer, in a frame) and "Summary" (the summary file as text, with its download link). Alters the
+// overlay's frame, summary text, links and active tab, and stops the page behind from scrolling while it is open.
+// Closing it (the x button, Esc, a click on the dimmed backdrop or "Open in new tab") empties the frame.
+const overlay = document.getElementById('viewer-overlay');
+const overlayFrame = document.getElementById('viewer-frame');
+const overlayNewTab = document.getElementById('viewer-newtab');
+const summaryText = document.getElementById('summary-text');
+const summaryDownload = document.getElementById('summary-download');
+let results = { viewer: '', summary: '' };
+function showTab(tab) {
+  document.querySelectorAll('.overlay-tab').forEach((button) =>
+    button.setAttribute('aria-selected', String(button.dataset.tab === tab)));
+  overlayFrame.hidden = tab !== 'viewer';
+  summaryText.hidden = tab !== 'summary';
+  summaryDownload.hidden = tab !== 'summary';
+  overlayNewTab.href = tab === 'viewer' ? results.viewer : results.summary + '?view=1';
+}
+function openResults(link) {
+  results = { viewer: link.dataset.viewer, summary: link.dataset.summary };
+  overlayFrame.src = results.viewer;
+  summaryDownload.href = results.summary;
+  document.querySelector('.overlay-tab[data-tab=summary]').hidden = !results.summary;
+  summaryText.textContent = 'Loading the summary...';
+  if (results.summary)
+    fetch(results.summary + '?view=1').then((r) => r.text()).then((text) => { summaryText.textContent = text; });
+  showTab('viewer');
+  document.body.classList.add('viewer-open');
+  overlay.showModal();
+}
+document.querySelectorAll('.overlay-tab').forEach((button) =>
+  button.addEventListener('click', () => showTab(button.dataset.tab)));
+overlay.addEventListener('close', () => {
+  overlayFrame.src = 'about:blank';
+  document.body.classList.remove('viewer-open');
+});
+document.getElementById('viewer-close').addEventListener('click', () => overlay.close());
+overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.close(); });
+overlayNewTab.addEventListener('click', () => overlay.close());
+document.body.addEventListener('click', (event) => {
+  const link = event.target.closest('a.open-results');
+  if (!link) return;
+  event.preventDefault();
+  openResults(link);
+});
