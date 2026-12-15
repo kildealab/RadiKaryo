@@ -260,10 +260,12 @@ public:
     bool generateSDRkaryogram(const SDRmasterHeader& masterHeader, const SDRsubHeader& subHeader, const GenomeAnnotation& annotation,
         std::vector<unsigned char>& imageBytes, KaryogramFormat format = KaryogramFormat::PNG);
 
-    // Prints warnings, once per input file, about how a user annotation (-k -u) fits the file's chromosomes (chromosomeSizes: count, then sizes in
-    // Mbp): chromosomes the annotation has no centromere (or, for a cytoband file, no cytobands) for, sizes that differ from the cytoband file's
-    // chromosome lengths by more than 1%, and centromere-file centromeres that end past the file's chromosome. Changes nothing.
-    void warnAboutAnnotation(const GenomeAnnotation& annotation, const std::vector<double>& chromosomeSizes);
+    // Prints warnings, once per input file, about how an annotation (a built-in human build or a user file) fits the file's chromosomes
+    // (chromosomeSizes: count, then sizes in Mbp): chromosomes the annotation has no centromere (or, with cytobands, no cytobands) for, sizes that
+    // differ from the cytoband chromosome lengths by more than 1%, and centromere-file centromeres that end past the file's chromosome.
+    // annotationSource names the annotation in the messages, e.g. "cytoband file" or "GRCh38 (hg38) genome build". Changes nothing.
+    void warnAboutAnnotation(const GenomeAnnotation& annotation, const std::vector<double>& chromosomeSizes,
+        const std::string& annotationSource = "");
 
 
     // Chromosome label positions from the most recent generateSDRkaryogram() call (empty after an SDD karyogram).

@@ -860,6 +860,13 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
       : (genomeType == "human_hg19") ? humanGenomeAnnotation(HumanGenomeBuild::GRCh37)
       : userAnnotation;
 
+    // Names the annotation in the size and centromere warnings; empty for -k -u, where the warnings say "cytoband file" or "centromere file".
+    const std::string annotationSource =
+        (genomeType == "human_hs1")  ? "T2T-CHM13v2.0 (hs1) genome build"
+      : (genomeType == "human_hg38") ? "GRCh38 (hg38) genome build"
+      : (genomeType == "human_hg19") ? "GRCh37 (hg19) genome build"
+      : "";
+
     KaryogramOutput output;
     output.savePNG = commandLine.savePNG;
     output.saveSVG = commandLine.saveSVG;
@@ -910,9 +917,9 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
         {
 	    Karyogram karyogram;					// Instantiate the Karyogram object karyogram
 
-	    if (genomeType == "user")					// Once per file: how the user's annotation fits its chromosomes
+	    if (genomeType != "generic")				// Once per file: how the human build or user annotation fits its chromosomes
 	    {
-		karyogram.warnAboutAnnotation(annotation, parser.getMasterHeader().intactChromosomeSizes);
+		karyogram.warnAboutAnnotation(annotation, parser.getMasterHeader().intactChromosomeSizes, annotationSource);
 	    }
 	    ProgressLine progress;
 
@@ -1035,9 +1042,9 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
 
         Karyogram karyogram;						// Instantiate the Karyogram object called karyogram.
 
-        if (genomeType == "user")					// Once per file: how the user's annotation fits its chromosomes
+        if (genomeType != "generic")					// Once per file: how the human build or user annotation fits its chromosomes
         {
-            karyogram.warnAboutAnnotation(annotation, header.chromosome_sizes);
+            karyogram.warnAboutAnnotation(annotation, header.chromosome_sizes, annotationSource);
         }
         ProgressLine progress;
 

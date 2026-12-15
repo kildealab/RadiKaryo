@@ -3290,14 +3290,17 @@ std::string Karyogram::chromosomeNameForStrand(
 
 
 
-// Prints, once per input file, how a user annotation (-k -u) fits the file's chromosomes (see Karyogram.h). Each kind of problem is listed on one
-// line naming the chromosomes concerned. Changes nothing: the drawing falls back to the generic centromere and no cytobands where data is missing.
+// Prints, once per input file, how an annotation (a built-in human build, -k --hs1/--hg38/--hg19, or the user's file, -k -u) fits the file's
+// chromosomes (see Karyogram.h). Each kind of problem is listed on one line naming the chromosomes concerned. Changes nothing: the drawing falls
+// back to the generic centromere and no cytobands where data is missing.
 void Karyogram::warnAboutAnnotation(
-    const GenomeAnnotation& annotation,                                     // Read from the user's centromere or cytoband file
-    const std::vector<double>& chromosomeSizes)                             // Chromosome count, then sizes in Mbp, from the SDD/SDR header
+    const GenomeAnnotation& annotation,                                     // A built-in human build, or read from the user's centromere or cytoband file
+    const std::vector<double>& chromosomeSizes,                             // Chromosome count, then sizes in Mbp, from the SDD/SDR header
+    const std::string& annotationSource)                                    // Names the annotation in the messages; empty: "cytoband file" or "centromere file"
 {
     const int chromosomeCount = chromosomeSizes.empty() ? 0 : static_cast<int>(chromosomeSizes[0]);
     const bool cytobandFile = !annotation.cytobands.empty();
+    const std::string source = !annotationSource.empty() ? annotationSource : cytobandFile ? "cytoband file" : "centromere file";
     std::set<std::string> seen;
     std::vector<std::string> noCentromere;
     std::vector<std::string> noBands;
@@ -3365,24 +3368,24 @@ void Karyogram::warnAboutAnnotation(
 
     if (!noCentromere.empty())
     {
-        std::cerr << "WARNING: No centromere in the " << (cytobandFile ? "cytoband file (no acen bands)" : "centromere file") << " for "
+        std::cerr << "WARNING: No centromere in the " << source << (cytobandFile ? " (no acen bands)" : "") << " for "
                   << list(noCentromere) << "; drawn at 50% of the chromosome.\n";
     }
 
     if (!noBands.empty())
     {
-        std::cerr << "WARNING: No cytobands in the cytoband file for " << list(noBands) << "; their zoomed views show none.\n";
+        std::cerr << "WARNING: No cytobands in the " << source << " for " << list(noBands) << "; their zoomed views show none.\n";
     }
 
     if (!sizeMismatch.empty())
     {
-        std::cerr << "WARNING: The following chromosome sizes between the SDD/SDR file and the cytoband file differ by greater than 1%: "
+        std::cerr << "WARNING: The following chromosome sizes between the SDD/SDR file and the " << source << " differ by greater than 1%: "
                   << list(sizeMismatch) << "\n";
     }
 
     if (!pastEnd.empty())
     {
-        std::cerr << "WARNING: Centromeres in the centromere file end past the end of the input file's chromosome for " << list(pastEnd)
+        std::cerr << "WARNING: Centromeres in the " << source << " end past the end of the input file's chromosome for " << list(pastEnd)
                   << "; they are cut at the chromosome end (drawn at 50% if they start past it).\n";
     }
 }
