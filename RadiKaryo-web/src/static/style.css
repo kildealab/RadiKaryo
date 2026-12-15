@@ -153,3 +153,11 @@ body.viewer-open { overflow: hidden; }
   color: var(--pico-primary-inverse); font-weight: 600; }
 #summary-text { flex: 1; margin: 0; max-height: none; border-radius: 0; padding: 1rem 1.5rem; overflow: auto; }
 #viewer-frame[hidden], #summary-text[hidden] { display: none; }
+
+/* "Clear" buttons in the dashed boxes, next to "Choose File" */
+.clear-button { width: auto; margin: 0 0 0 0.5rem; padding: 0.35rem 0.9rem; }
+/* "Clear all fields" under "Submit": a third of its width, centred */
+#clear-all { display: block; width: 33%; min-width: 10rem; margin: 0 auto 0.75rem; padding: 0.35rem 0.9rem; }
+/* The SDD/SDR box's "Clear" on its own row, centred, a little apart from the demo buttons */
+.clear-row { margin-top: 1.25rem; }
+.clear-row .clear-button { margin: 0; }

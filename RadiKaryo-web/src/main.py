@@ -166,6 +166,9 @@ def get(session):
                             Button("Choose Demo SDD", type="button", value="sdd", cls="secondary outline"),
                             Button("Choose Demo SDR", type="button", value="sdr", cls="secondary outline"),
                             cls="demo-buttons"),
+                        # Third row, set apart from the demo buttons: empties the chosen file and the paste box (input.js)
+                        Div(Button("Clear", type="button", id="clear-data", cls="secondary outline clear-button"),
+                            cls="clear-row"),
                         # Which example is in the paste box (set by input.js, emptied when the text is edited), so
                         # the run's files are named after it (exampleSDD...) instead of "pasted".
                         Input(type="hidden", name="demo", id="demo", value=""),
@@ -193,6 +196,8 @@ def get(session):
                             cls="choices"),
                         Div("Drop a cytoband or centromere file here (.txt, .tsv or .csv, unzipped), or ",
                             Input(type="file", name="annotation_file", id="annotation-file", accept=".txt,.tsv,.csv"),
+                            # Empties the chosen cytoband/centromere file and its box (input.js)
+                            Button("Clear", type="button", id="clear-annotation", cls="secondary outline clear-button"),
                             id="annotation-drop"),
                         # Shows the chosen cytoband/centromere file (input.js), or takes its pasted contents.
                         Textarea(name="annotation_text", id="annotation-text", rows=6,
@@ -207,6 +212,8 @@ def get(session):
                 # file) are given; the line under it says what is still missing. Without JavaScript it stays
                 # clickable and /run reports what is missing.
                 Button("Submit", type="submit", id="draw"),
+                # Empties every file and text box and the results below (input.js); the choices stay as they are.
+                Button("Clear all fields", type="button", id="clear-all", cls="secondary outline"),
                 P(id="draw-hint"),
                 Span("Drawing karyograms...", id="busy", cls="htmx-indicator", aria_busy="true"),
             ),

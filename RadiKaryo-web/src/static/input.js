@@ -185,3 +185,27 @@ document.body.addEventListener('click', (event) => {
   event.preventDefault();
   openResults(link);
 });
+
+// Clear buttons. "Clear" in a dashed box empties that box's chosen file and the text box under it (and unlocks it,
+// forgets a demo example). "Clear all fields" empties both, and the results under "Submit", which then stays greyed
+// out until new data is given. The SDD/SDR, genome and file-kind choices are left as they are.
+function clearBox(input, box) {
+  input.value = '';
+  box.value = '';
+  box.readOnly = false;
+  if (input.id === 'file') demoField.value = '';
+}
+document.getElementById('clear-data').addEventListener('click', () => {
+  clearBox(document.getElementById('file'), document.getElementById('text'));
+  formChanged();
+});
+document.getElementById('clear-annotation').addEventListener('click', () => {
+  clearBox(document.getElementById('annotation-file'), document.getElementById('annotation-text'));
+  formChanged();
+});
+document.getElementById('clear-all').addEventListener('click', () => {
+  clearBox(document.getElementById('file'), document.getElementById('text'));
+  clearBox(document.getElementById('annotation-file'), document.getElementById('annotation-text'));
+  document.getElementById('result').innerHTML = '';
+  formChanged();
+});
