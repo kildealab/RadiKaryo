@@ -353,7 +353,7 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 #popup .none { color: #666; font-style: italic; }
 #popup .note { margin-top: 8px; font-size: 11px; color: #777; }
 #popupClose { position: absolute; top: 4px; right: 6px; border: none; background: none; font-size: 18px; padding: 0 4px; }
-#hint { padding: 4px 16px; font-size: 12px; color: #666; background: #fff; border-top: 1px solid #ccc; }
+#hint { padding: 10px 16px; font-size: clamp(14px, 2.3vw, 40px); font-weight: 600; color: #333; text-align: center; background: #fff; border-top: 1px solid #ccc; }
 .piecespot { position: absolute; cursor: zoom-in; border-radius: 4px; }
 .piecespot:hover { outline: 2px solid rgba(30,110,220,0.7); outline-offset: 2px; }
 #detail { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.35); display: flex; justify-content: center; padding: 20px; }
@@ -438,7 +438,7 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 <div class="group"><button id="detailPrev" title="Previous homolog (Left arrow)">&larr; Previous</button><button id="detailNext" title="Next homolog (Right arrow)">Next &rarr;</button></div><div class="spacer"></div>
 <div class="group"><button id="detailOut" title="Zoom out (-)">&minus;</button><button id="detailIn" title="Zoom in (+)">+</button><button id="detailWhole" title="Show the whole homolog (0)">Whole homolog</button></div>
 <span id="detailScale"></span>
-<div class="group"><select id="detailFormat" title="File format for the zoomed view download"><option value="png">PNG</option><option value="svg">SVG</option></select><button id="detailDownload" title="Download the zoomed view as shown">Download</button></div>
+<div class="group"><select id="detailFormat" title="File format for the detailed view download"><option value="png">PNG</option><option value="svg">SVG</option></select><button id="detailDownload" title="Download the detailed view as shown">Download</button></div>
 <button id="detailClose" title="Back to the karyogram (Esc)">Close &times;</button></div>
 <div id="detailView"><svg id="detailSvg" xmlns="http://www.w3.org/2000/svg"></svg>
 <form id="detailRange" hidden autocomplete="off" title="Positions along the ruler in bp, e.g. 40,000,000"><div class="head">Go to region (bp):</div>
@@ -446,7 +446,7 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 <div class="msg" id="rangeMsg"></div></form></div>
 <div id="detailHint"></div>
 </div><div id="detailTip" hidden></div></div>
-<div id="hint">Click a chromosome for a zoomed view &middot; click a chromosome label for its summary &middot; scroll or pinch to zoom at the cursor &middot; drag to pan &middot; double-click to zoom in &middot; keys: + &minus; 0 (fit) 1 (100%)</div>
+<div id="hint">Click a chromosome for a detailed view &middot; Click a chromosome label for its summary</div>
 )HTML";
 
     // ------------------------------------------
@@ -654,7 +654,7 @@ function placeHotspots() {
       const box = document.createElement('div');
       box.className = 'piecespot';
       box.dataset.slot = i;
-      box.title = slot.title + ': click for a zoomed view';
+      box.title = slot.title + ': click for a detailed view';
       box.style.left = (100 * piece.x / w) + '%';
       box.style.top = (100 * piece.y / h) + '%';
       box.style.width = (100 * piece.w / w) + '%';
