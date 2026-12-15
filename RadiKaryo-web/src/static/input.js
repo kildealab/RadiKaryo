@@ -139,3 +139,26 @@ new MutationObserver(() => {
   if (!draw.disabled && (submitted || missingForDraw() !== '')) updateDrawButton();
 }).observe(document.getElementById('draw'), { attributes: true, attributeFilter: ['disabled'] });
 updateDrawButton();
+
+// "Open karyogram viewer": shows the viewer in the overlay on top of the page instead of a new tab. Alters the
+// overlay's frame address and its "Open in new tab" link, and stops the page behind from scrolling while it is open.
+// Closing it (the x button, Esc, a click on the dimmed backdrop or "Open in new tab") empties the frame.
+const overlay = document.getElementById('viewer-overlay');
+const overlayFrame = document.getElementById('viewer-frame');
+const overlayNewTab = document.getElementById('viewer-newtab');
+overlay.addEventListener('close', () => {
+  overlayFrame.src = 'about:blank';
+  document.body.classList.remove('viewer-open');
+});
+document.getElementById('viewer-close').addEventListener('click', () => overlay.close());
+overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.close(); });
+overlayNewTab.addEventListener('click', () => overlay.close());
+document.body.addEventListener('click', (event) => {
+  const link = event.target.closest('a.open-viewer');
+  if (!link) return;
+  event.preventDefault();
+  overlayFrame.src = link.href;
+  overlayNewTab.href = link.href;
+  document.body.classList.add('viewer-open');
+  overlay.showModal();
+});

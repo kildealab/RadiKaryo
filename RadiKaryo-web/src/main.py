@@ -216,6 +216,16 @@ def get(session):
         # RadiKaryo version, just above the footer's divider line (left out if the executable could not be asked)
         *([P(f"RadiKaryo version {RADIKARYO_VERSION}", cls="version-line")] if RADIKARYO_VERSION else []),
         site_footer(),
+        # Karyogram viewer overlay: input.js puts the viewer in the frame and opens it.
+        Dialog(
+            Div(Strong("Karyogram viewer"),
+                Div(A("Open in new tab", id="viewer-newtab", href="#", target="_blank", rel="noopener"),
+                    Button("\u00d7", type="button", id="viewer-close", aria_label="Close viewer", cls="secondary"),
+                    cls="viewer-tools"),
+                cls="viewer-bar"),
+            Iframe(id="viewer-frame", title="Karyogram viewer"),
+            id="viewer-overlay",
+        ),
         Script(src=f"/input.js?v={static_version('input.js')}"),
         cls="container",
     )
@@ -329,14 +339,16 @@ async def run(req):
     return Article(
         Header(Strong("Karyograms ready")),
         Div(
-            A("Open karyogram viewer", href=f"/jobs/{job_id}/viewer", target="_blank", role="button"),
+            # input.js opens the viewer in the overlay on top of this page; without JavaScript the link opens a new tab.
+            A("Open karyogram viewer", href=f"/jobs/{job_id}/viewer", target="_blank", role="button",
+              cls="open-viewer"),
             A("Download summary file", href=f"/jobs/{job_id}/summary", role="button", cls="secondary outline")
             if found_summary else "",
             cls="actions",
         ),
         # RadiKaryo's warnings, e.g. chromosome sizes that differ from the cytoband file's by more than 1%.
         Div(P(Strong("Notes from RadiKaryo")), Pre(messages), cls="notes") if messages else "",
-        Footer(Small(f"The viewer opens in a new tab and has its own PNG/SVG downloads. "
+        Footer(Small(f"The viewer opens on top of this page and has its own PNG/SVG downloads. "
                      f"These results are deleted from the server after {KEEP_MINUTES} minutes.")),
     )
 
