@@ -356,7 +356,7 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 #hint { padding: 10px 16px; font-size: clamp(14px, 2.3vw, 40px); font-weight: 600; color: #333; text-align: center; background: #fff; border-top: 1px solid #ccc; }
 .piecespot { position: absolute; cursor: zoom-in; border-radius: 4px; }
 .piecespot:hover { outline: 2px solid rgba(30,110,220,0.7); outline-offset: 2px; }
-#detail { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.35); display: flex; justify-content: center; padding: 20px; }
+#detail { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.35); display: flex; justify-content: center; padding: 8px; }
 #detail[hidden] { display: none; }
 #detailPanel { flex: 0 1 auto; width: 100%; min-width: 0; display: flex; flex-direction: column; background: #fff; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.3); overflow: hidden; }
 #detailBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ccc; }
@@ -380,6 +380,7 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 #detailSvg .tick { font-size: 11px; fill: #555; font-variant-numeric: tabular-nums; }
 #detailSvg .caption { font-size: 12px; fill: #555; }
 #detailSvg .viewtitle { font-size: 20px; font-weight: bold; fill: #222; }
+#detailSvg .viewgenome { font-size: 15px; font-weight: normal; fill: #555; }
 #detailSvg .marker { cursor: pointer; }
 #detailSvg .marker text { fill: #1e6edc; }
 #detailSvg .inverted { font-size: 11px; fill: #333; }
@@ -454,7 +455,8 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
     // ------------------------------------------
     // Each image is embedded as a base64 data: URL so the HTML file works on its own, with no other files or server.
     // The SVG is shown and both formats are kept for the download buttons.
-    html << "<script>\nconst TITLE = " << jsString(title) << ";\nconst CYTOBANDS = " << (anyCytobands(images, annotation) ? cytobandsJs(*annotation) : std::string("null"))
+    html << "<script>\nconst TITLE = " << jsString(title) << ";\nconst GENOME = " << jsString(annotation != nullptr ? annotation->name : std::string())
+         << ";\nconst CYTOBANDS = " << (anyCytobands(images, annotation) ? cytobandsJs(*annotation) : std::string("null"))
          << ";\nconst karyograms = [\n";
 
     for (const KaryogramImage& image : images)
@@ -799,7 +801,7 @@ function openDetail(slotIndex) {
   const sdd = isSDD();
   document.getElementById('detailHint').textContent = 'Scroll or pinch to zoom at the cursor · drag to move along the homolog · '
     + (sdd ? 'point at (or tap) a damage site for its breaks and base damages · the ruler gives the position from the p-arm end'
-           : 'point at any stretch of a chromosome for the chromosome it came from and its span · click a blue pointer to zoom to that indel · ecDNA and rings are drawn as circles sized by their length, not to the ruler scale (point at them too) · the ruler gives the position along each piece, from its top end');
+           : 'point at any stretch of a chromosome for the chromosome it came from and its span · click a blue pointer to zoom to that indel');
   detail.hidden = false;
   rangeStart.value = rangeEnd.value = '';                            // A new homolog starts with an empty region box
   rangeStart.classList.remove('bad'); rangeEnd.classList.remove('bad');
@@ -1123,7 +1125,7 @@ function drawBaseDots(svg, cx, cy, bases, width) {
   }
 }
 const D_BASE_GAP = 2, D_BASE_MARGIN = 3;       // Space between base damage dots, and kept free at the chromatid's sides, in px
-const D_PANEL_MIN = 880;                       // Narrowest zoomed-view panel, wide enough for its toolbar on one line
+const D_PANEL_MIN = 1040;                      // Narrowest zoomed-view panel, wide enough for its toolbar on one line
 const D_BASE_MAX_DOTS = 5;                     // Most dots one site gets; a site with more base damages also gets an asterisk
 const D_BASE_DOT = 6;                          // Diameter of a base damage dot in the zoomed view, in px
 
@@ -1468,7 +1470,7 @@ function detailRender() {
   // The panel is only as wide as its pieces need (at least wide enough for its toolbar, at most the window), so one homolog is not
   // left beside empty space. Wider content scrolls sideways.
   const panel = document.getElementById('detailPanel');
-  panel.style.width = Math.min(window.innerWidth - 40, Math.max(D_PANEL_MIN, x + 24)) + 'px';
+  panel.style.width = Math.min(window.innerWidth - 16, Math.max(D_PANEL_MIN, x + 24)) + 'px';   // 16: the 8 px margin of #detail on each side
   const width = Math.max(detailView.clientWidth, x);
   const shift = Math.max(0, (width - x) / 2);                       // Centre the ruler and pieces when the panel is wider than they are
   for (const column of columns) column.x += shift;
@@ -1507,20 +1509,20 @@ function detailRender() {
   // Captions (e.g. "Chromatid 1") stay at the top of the window; the chromosome itself has none, the ruler gives its length. An excised
   // piece gets no name: pointing at it gives the chromosome and span of its material, as for any other piece.
   svgElement(detailSvg, 'rect', { x: 0, y: 0, width, height: D_STRIP, fill: '#ffffff' });
-  svgElement(detailSvg, 'text', { x: width / 2, y: D_TOP / 2 + 7, 'text-anchor': 'middle', class: 'viewtitle' }, detailHeading());
+  const viewTitle = svgElement(detailSvg, 'text', { x: width / 2, y: D_TOP / 2 + 7, 'text-anchor': 'middle', class: 'viewtitle' }, detailHeading());
+  if (GENOME) svgElement(viewTitle, 'tspan', { class: 'viewgenome', dx: 14 }, 'Genome: ' + GENOME);   // Build or file used, kept in downloads
   for (const column of columns) {
     if (column.piece.circular || column.piece.caption === 'Excised piece') continue;   // Circles carry their spans below them
     if (column.piece.caption && !column.sister) svgElement(detailSvg, 'text', { x: column.x, y: D_HEAD + 17, class: 'caption' }, column.piece.caption);
   }
-  // Left column: symbol legend, summary box and region box, one under the other. When the window is too short for all three, the
-  // legend's rows are squeezed (never below D_LEGEND_ROW_MIN) so the region box still fits above the bottom edge.
+  // Left column: symbol legend and summary box, one under the other. When the window is too short for both, the legend's rows are
+  // squeezed (never below D_LEGEND_ROW_MIN). The region box sits apart, in the bottom right corner of the view.
   const showRange = !dSlot.pieces.every((p) => p.circular);
-  rangeBox.hidden = !showRange;
-  const legendTop = 36 + D_HEAD, rangeHeight = showRange ? rangeBox.offsetHeight + D_LEFT_GAP : 0;
-  const spare = h - 8 - legendTop - 34 - D_LEFT_GAP - summaryHeight() - rangeHeight;
+  const legendTop = 36 + D_HEAD;
+  const spare = h - 8 - legendTop - 34 - D_LEFT_GAP - summaryHeight();
   const row = Math.max(D_LEGEND_ROW_MIN, Math.min(D_LEGEND_ROW, Math.floor(spare / legendItems().length)));
-  const summaryBottom = drawDetailSummary(detailSvg, legendX + shift, drawDetailLegend(detailSvg, legendX + shift, legendTop, row) + D_LEFT_GAP);
-  placeRangeBox(legendX + shift, summaryBottom + D_LEFT_GAP, showRange);
+  drawDetailSummary(detailSvg, legendX + shift, drawDetailLegend(detailSvg, legendX + shift, legendTop, row) + D_LEFT_GAP);
+  placeRangeBox(showRange);
 
   const pxPerBase = 1 / (dMbpPerPx * 1e6);
   detailScale.textContent = pxPerBase >= 1 ? `1 base = ${pxPerBase.toFixed(1)} px` : `1 px = ${formatLength(dMbpPerPx)}`;
@@ -1675,16 +1677,19 @@ function showDetailTip(clientX, clientY) {
   detailTip.style.top = Math.max(8, Math.min(clientY + 14, window.innerHeight - box.height - 8)) + 'px';
 }
 
-// Region box of the zoomed view: an HTML form laid over the view under the summary box (so it is not part of the SVG and never appears in
-// downloads), at x, y in view pixels and as wide as the legend; hidden when the slot has no ruler (circles only). In a short window it is
-// raised so its bottom stays inside the view (over the summary box's lower edge if there is no other room). Alters the form only.
+// Region box of the zoomed view: an HTML form laid over the bottom right corner of the visible part of the view, away from the legend
+// and summary boxes on the left (it is not part of the SVG and never appears in downloads), as wide as the legend; hidden when the slot
+// has no ruler (circles only). Follows the view when it is scrolled sideways. Alters the form only.
 const rangeBox = document.getElementById('detailRange'), rangeMsg = document.getElementById('rangeMsg');
 const rangeStart = document.getElementById('rangeStart'), rangeEnd = document.getElementById('rangeEnd');
-function placeRangeBox(x, y, show) {
+function placeRangeBox(show) {
   rangeBox.hidden = !show;
-  Object.assign(rangeBox.style, { left: x + 'px', width: D_LEGEND_WIDTH + 'px' });
-  rangeBox.style.top = Math.max(D_STRIP, Math.min(y, detailView.clientHeight - rangeBox.offsetHeight - 8)) + 'px';
+  if (!show) return;
+  const left = detailView.scrollLeft + detailView.clientWidth - D_LEGEND_WIDTH - 12;
+  Object.assign(rangeBox.style, { left: Math.max(0, left) + 'px', width: D_LEGEND_WIDTH + 'px' });
+  rangeBox.style.top = Math.max(D_STRIP, detailView.clientHeight - rangeBox.offsetHeight - 12) + 'px';
 }
+detailView.addEventListener('scroll', () => placeRangeBox(!rangeBox.hidden));
 
 // Reads a position in bp typed by the user: digits with optional thousands separators (commas, spaces, underscores, apostrophes),
 // e.g. "40,000,000". Returns the position in Mbp, or NaN when it is not a whole number of bases.
@@ -1852,6 +1857,7 @@ function detailSvgText() {
   const style = document.createElementNS(SVG_NS, 'style');
   style.textContent = 'text { font-family: sans-serif; font-size: 12px; fill: #333; } .tick { font-size: 11px; fill: #555; font-variant-numeric: tabular-nums; }'
     + ' .caption { font-size: 12px; fill: #555; } .viewtitle { font-size: 20px; font-weight: bold; fill: #222; }'
+    + ' .viewgenome { font-size: 15px; font-weight: normal; fill: #555; }'
     + ' .marker text { fill: #1e6edc; } .inverted { font-size: 11px; fill: #333; }';
   const background = document.createElementNS(SVG_NS, 'rect');
   for (const [key, value] of Object.entries({ x: 0, y: 0, width, height, fill: '#ffffff' })) background.setAttribute(key, value);

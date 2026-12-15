@@ -854,6 +854,17 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
         }
     }
 
+    // Genome named in the detailed view's title: the user's file name, or "generic" (the built-in builds carry their own name).
+    if (genomeType == "user")
+    {
+        userAnnotation.name = std::filesystem::path(commandLine.cytobandFile.empty() ? commandLine.centromereFile
+                                                                                      : commandLine.cytobandFile).filename().string();
+    }
+    else if (genomeType == "generic")
+    {
+        userAnnotation.name = "generic";
+    }
+
     const GenomeAnnotation& annotation =
         (genomeType == "human_hs1")  ? humanGenomeAnnotation(HumanGenomeBuild::T2T_CHM13v2)
       : (genomeType == "human_hg38") ? humanGenomeAnnotation(HumanGenomeBuild::GRCh38)

@@ -2813,9 +2813,10 @@ const std::vector<CytobandPosition> hg19Cytobands =
 // p-arm end, and its centromere taken from its acen bands. Each build is built on first use and kept for the rest of the run.
 const GenomeAnnotation& humanGenomeAnnotation(HumanGenomeBuild build)
 {
-    const auto buildFrom = [](const std::vector<CytobandPosition>& bands)
+    const auto buildFrom = [](const std::vector<CytobandPosition>& bands, const char* name)
     {
         GenomeAnnotation built;
+        built.name = name;
 
         for (const CytobandPosition& band : bands)
         {
@@ -2831,18 +2832,18 @@ const GenomeAnnotation& humanGenomeAnnotation(HumanGenomeBuild build)
     {
         case HumanGenomeBuild::GRCh38:
         {
-            static const GenomeAnnotation hg38 = buildFrom(hg38Cytobands);
+            static const GenomeAnnotation hg38 = buildFrom(hg38Cytobands, "GRCh38 (hg38)");
             return hg38;
         }
         case HumanGenomeBuild::GRCh37:
         {
-            static const GenomeAnnotation hg19 = buildFrom(hg19Cytobands);
+            static const GenomeAnnotation hg19 = buildFrom(hg19Cytobands, "GRCh37 (hg19)");
             return hg19;
         }
         case HumanGenomeBuild::T2T_CHM13v2:
         default:
         {
-            static const GenomeAnnotation t2t = buildFrom(t2tCytobands);
+            static const GenomeAnnotation t2t = buildFrom(t2tCytobands, "T2T-CHM13v2.0 (hs1)");
             return t2t;
         }
     }

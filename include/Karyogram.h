@@ -79,6 +79,7 @@ struct GenomeAnnotation                         // Centromeres and cytobands of 
 {                                               // Empty (the default): every chromosome gets a generic centromere at 49-51% of its length and no cytobands.
     std::map<std::string, CentromerePosition> centromeres;              // Centromere span and the chromosome length it was measured on
     std::map<std::string, std::vector<CytobandPosition>> cytobands;     // Bands from the p-arm end, for the zoomed homolog view only
+    std::string name;                                                   // Genome shown in the detailed view's title, e.g. "T2T-CHM13v2.0 (hs1)"; empty: not shown
 
     // Sets startFraction and endFraction to the chromosome's centromere as fractions of its length, so it scales to the chromosome size
     // given in the SDD/SDR file. A centromere with no reference length (a centromere file given without cytobands for that chromosome) is
