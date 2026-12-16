@@ -161,3 +161,6 @@ body.viewer-open { overflow: hidden; }
 /* The SDD/SDR box's "Clear" on its own row, centred, a little apart from the demo buttons */
 .clear-row { margin-top: 1.25rem; }
 .clear-row .clear-button { margin: 0; }
+
+/* Red warning above a paste box when its contents look like the other file type (input.js) */
+.type-warning { color: #d93526; font-weight: 600; margin: 0.5rem 0; }

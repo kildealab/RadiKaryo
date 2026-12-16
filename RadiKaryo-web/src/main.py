@@ -173,6 +173,8 @@ def get(session):
                         # the run's files are named after it (exampleSDD...) instead of "pasted".
                         Input(type="hidden", name="demo", id="demo", value=""),
                         id="drop"),
+                    # Red line shown by input.js when the box holds the other file type than the one chosen above
+                    P(id="data-warning", cls="type-warning", role="alert", hidden=True),
                     Textarea(name="data_text", id="text", rows=10, placeholder="...or paste the file contents here"),
                     Small("A chosen file is shown in the text box; editing the box uses your text instead."),
                 ),
@@ -199,6 +201,8 @@ def get(session):
                             # Empties the chosen cytoband/centromere file and its box (input.js)
                             Button("Clear", type="button", id="clear-annotation", cls="secondary outline clear-button"),
                             id="annotation-drop"),
+                        # Red line shown by input.js when the box holds the other kind of file than the one chosen
+                        P(id="annotation-warning", cls="type-warning", role="alert", hidden=True),
                         # Shows the chosen cytoband/centromere file (input.js), or takes its pasted contents.
                         Textarea(name="annotation_text", id="annotation-text", rows=6,
                                  placeholder="...or paste the cytoband or centromere file contents here"),

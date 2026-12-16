@@ -1,5 +1,6 @@
-// Drag and drop: a file dropped on a dashed box goes into that box's file input. Nothing is guessed from the file:
-// the visitor chooses SDD/SDR and the kind of genome file, and RadiKaryo says so when a choice does not match the file.
+// Drag and drop: a file dropped on a dashed box goes into that box's file input. The visitor chooses SDD/SDR and the
+// kind of genome file; a red warning above the box (see "File type warnings") says when the file looks like the other
+// type, and RadiKaryo still refuses a mismatch on Submit.
 function dropInto(box, input) {
   box.addEventListener('dragover', (event) => { event.preventDefault(); box.classList.add('over'); });
   box.addEventListener('dragleave', () => box.classList.remove('over'));
@@ -109,7 +110,49 @@ function missingForDraw() {
   }
   return '';
 }
+// File type warnings. Reads the text box of "1. Data" and of the User-defined genome panel (a chosen file is shown in
+// it) and guesses the file type the way RadiKaryo does: an SDD or SDR file starts with "SDD Version" or "SDR Version",
+// and a cytoband file has a Giemsa stain (gneg, acen, ...) on most rows while a centromere file has none. When the
+// guess differs from the type ticked above the box, a red warning appears above the box; otherwise it is hidden.
+// Submit is not blocked. Alters only the two warning lines.
+const STAINS = new Set(['gneg', 'gpos25', 'gpos50', 'gpos75', 'gpos100', 'acen', 'gvar', 'stalk']);
+function dataFileType(text) {
+  const first = text.split('\n').map((line) => line.trim()).find((line) => line !== '') || '';
+  if (/^SDD Version/i.test(first)) return 'sdd';
+  if (/^SDR Version/i.test(first)) return 'sdr';
+  return '';
+}
+function annotationFileType(text) {
+  const rows = text.split('\n').map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#') && !/^(track|browser)\b/.test(line));
+  if (!rows.length) return '';
+  const stained = rows.filter((line) => line.split(/[\t,]|\s+/).some((field) => STAINS.has(field.trim()))).length;
+  return 2 * stained > rows.length ? 'cytoband' : stained === 0 ? 'centromere' : '';
+}
+function typeWarning(chosen, found) {
+  const article = (word) => (/^[aeiou]|^s[dr]/i.test(word) ? 'An ' : 'A ');   // "An SDD", "A cytoband"
+  return 'Warning: ' + article(chosen) + chosen + ' file type was specified, but ' + article(found).toLowerCase() +
+         found + ' file was selected as input. Did you want to input ' + article(chosen).toLowerCase() + chosen +
+         ' file?';
+}
+function showWarning(id, chosen, found, name) {
+  const line = document.getElementById(id);
+  const shown = chosen && found && chosen !== found;
+  line.hidden = !shown;
+  line.textContent = shown ? typeWarning(name(chosen), name(found)) : '';
+}
+function updateTypeWarnings() {
+  const checked = (name) => document.querySelector('input[name=' + name + ']:checked');
+  const dataType = checked('input_file_type');
+  showWarning('data-warning', dataType && dataType.value, dataFileType(document.getElementById('text').value),
+              (type) => type.toUpperCase());
+  const kind = checked('annotation_kind');
+  showWarning('annotation-warning', kind && kind.value,
+              annotationFileType(document.getElementById('annotation-text').value), (type) => type);
+}
+
 function updateDrawButton() {
+  updateTypeWarnings();
   const draw = document.getElementById('draw');
   const missing = missingForDraw();
   const ready = document.querySelector('#result .actions');      // The "Open karyogram viewer" / summary buttons
