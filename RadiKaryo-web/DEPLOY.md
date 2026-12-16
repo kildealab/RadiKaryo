@@ -12,7 +12,7 @@ maintainer; people using the website never run any of this, they just open its l
   `DEVELOPMENT=true` in `.env`, main.py starts gunicorn on the unix socket `/run/radikaryo-web/radikaryo-web.sock`.
 - nginx: `/etc/nginx/sites-available/RadiKaryo-web`, listens on 8086 and forwards to that socket;
   logs in `/data/logs/RadiKaryo-web/`. Modelled on the mCODEBrowser site on the same VPS.
-- nginx sends the files in `src/static/` (style.css, input.js, ascii-art-text.png) itself, straight from disk; only the
+- nginx sends the files in `src/static/` (style.css, input.js, ascii-art-text.png, favicon.ico) itself, straight from disk; only the
   pages and radikaryo runs go to gunicorn. See "Static files" under step 3.
 - After code changes (see "Socket and www-data" below for why sudo):
   ```bash
@@ -329,13 +329,13 @@ sudo systemctl reload nginx
 curl -I http://localhost                     # HTTP/1.1 200 OK, now through nginx
 ```
 
-### Static files (style.css, input.js, ascii-art-text.png)
+### Static files (style.css, input.js, ascii-art-text.png, favicon.ico)
 
 nginx can send these straight from disk, which is faster and keeps the Python workers free for radikaryo
 runs. Add this inside the `server { ... }` block, above `location /`, with the real path to `static/`:
 
 ```nginx
-    location ~ ^/(style\.css|input\.js|ascii-art-text\.png)$ {
+    location ~ ^/(style\.css|input\.js|ascii-art-text\.png|favicon\.ico)$ {
         root /data/public_html/RadiKaryo-web/src/static;
         expires 1h;
     }

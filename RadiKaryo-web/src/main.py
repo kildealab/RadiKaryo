@@ -89,7 +89,9 @@ app, rt = fast_app(
     secret_key=SECRET_KEY or secrets.token_hex(32),
     sess_https_only=not DEVELOPMENT,
     same_site="strict",
-    hdrs=(Link(rel="stylesheet", href=f"/style.css?v={static_version('style.css')}"),),
+    hdrs=(Link(rel="stylesheet", href=f"/style.css?v={static_version('style.css')}"),
+          # Browser tab icon (static/favicon.ico: 16, 32, 48 and 64 px); ?v= makes browsers fetch a changed icon again
+          Link(rel="icon", href=f"/favicon.ico?v={static_version('favicon.ico')}", type="image/x-icon")),
 )
 
 job_slots = asyncio.Semaphore(MAX_JOBS)
