@@ -18,7 +18,7 @@ data, so you can see at a glance which chromosomes are damaged or mutated.
    or paste the file's contents into the text box.
 2. Under **2. Genome**, choose a **Human** genome build (T2T-CHM13v2.0, GRCh38 or GRCh37), **Generic** or **User-defined**
    (then also give your cytoband or centromere file).
-3. Click **Draw karyograms**.
+3. Click **Submit**.
 4. When "Karyograms ready" appears, click **Open karyogram viewer** or **Download summary file**.
 
 **For more information, see the [RadiKaryo Documentation](https://samyb-23.github.io/docs-radikaryo/)<sup><a id="cite-4" href="#ref-4">[4]</a></sup>.**
