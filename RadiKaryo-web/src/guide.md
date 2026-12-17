@@ -21,7 +21,7 @@ data, so you can see at a glance which chromosomes are damaged or mutated.
 3. Click **Draw karyograms**.
 4. When "Karyograms ready" appears, click **Open karyogram viewer** or **Download summary file**.
 
-** For more information, see 'external webpage for user instructions'. **
+**For more information, see the [RadiKaryo Documentation](https://samyb-23.github.io/docs-radikaryo/)<sup><a id="cite-4" href="#ref-4">[4]</a></sup>.**
 
 Questions or problems: open an issue on [GitHub](https://github.com/kildealab/RadiKaryo)
 or contact the [Kildea Lab](https://kildealab.com).
@@ -34,4 +34,4 @@ or contact the [Kildea Lab](https://kildealab.com).
 
 [3] <span id="ref-3"></span>https://github.com/Zhenlun/generate-standard-DNA-repair-with-medras-mc
 
-
+[4] <span id="ref-4"></span>https://samyb-23.github.io/docs-radikaryo/ 
