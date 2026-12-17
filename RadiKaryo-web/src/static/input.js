@@ -45,7 +45,7 @@ showFileIn(document.getElementById('file'), document.getElementById('text'));
 showFileIn(document.getElementById('annotation-file'), document.getElementById('annotation-text'));
 
 // Demo buttons: fill in the form with an example, without drawing it. The example's text goes into the paste box,
-// its file type is ticked under "1. Data", any chosen file is cleared and the hidden "demo" field remembers which
+// its file type is ticked under "Input SDD or SDR files", any chosen file is cleared and the hidden "demo" field remembers which
 // example it is (so the run's files are named after it). The visitor then clicks "Draw karyograms".
 const demoField = document.getElementById('demo');
 document.querySelectorAll('.demo-buttons button').forEach((button) => button.addEventListener('click', () => {
@@ -101,8 +101,8 @@ function missingForDraw() {
   const checked = (name) => document.querySelector('input[name=' + name + ']:checked');
   if (!document.getElementById('file').files.length && !document.getElementById('text').value.trim())
     return 'Choose an SDD/SDR file or paste its contents first.';
-  if (!checked('input_file_type')) return 'Choose SDD or SDR under "1. Data" first.';
-  if (!checked('genome')) return 'Choose a genome under "2. Genome" first.';
+  if (!checked('input_file_type')) return 'Choose SDD or SDR under "Input SDD or SDR files" first.';
+  if (!checked('genome')) return 'Choose a genome under "Choose Genome Build" first.';
   if (checked('genome').value === 'user') {
     if (!checked('annotation_kind')) return 'Choose cytoband file or centromere file first.';
     if (!document.getElementById('annotation-file').files.length && !document.getElementById('annotation-text').value.trim())
@@ -110,7 +110,7 @@ function missingForDraw() {
   }
   return '';
 }
-// File type warnings. Reads the text box of "1. Data" and of the User-defined genome panel (a chosen file is shown in
+// File type warnings. Reads the SDD/SDR text box and the text box of the User-defined genome panel (a chosen file is shown in
 // it) and guesses the file type the way RadiKaryo does: an SDD or SDR file starts with "SDD Version" or "SDR Version",
 // and a cytoband file has a Giemsa stain (gneg, acen, ...) on most rows while a centromere file has none. When the
 // guess differs from the type ticked above the box, a red warning appears above the box; otherwise it is hidden.
@@ -230,25 +230,34 @@ document.body.addEventListener('click', (event) => {
 });
 
 // Clear buttons. "Clear" in a dashed box empties that box's chosen file and the text box under it (and unlocks it,
-// forgets a demo example). "Clear all fields" empties both, and the results under "Submit", which then stays greyed
-// out until new data is given. The SDD/SDR, genome and file-kind choices are left as they are.
+// forgets a demo example), and puts that box's choice back to the one ticked when the page opens (SDD for the data
+// box, Cytoband file for the genome file box). "Clear all fields" does both, puts every choice back to the page's
+// defaults (SDD, Human T2T-CHM13v2.0, Cytoband file; the User-defined panel closes) and empties the results under
+// "Submit", which then stays greyed out until new data is given.
 function clearBox(input, box) {
   input.value = '';
   box.value = '';
   box.readOnly = false;
   if (input.id === 'file') demoField.value = '';
 }
+function resetChoice(name) {
+  document.querySelectorAll('input[name=' + name + ']').forEach((radio) => { radio.checked = radio.defaultChecked; });
+}
 document.getElementById('clear-data').addEventListener('click', () => {
   clearBox(document.getElementById('file'), document.getElementById('text'));
+  resetChoice('input_file_type');
   formChanged();
 });
 document.getElementById('clear-annotation').addEventListener('click', () => {
   clearBox(document.getElementById('annotation-file'), document.getElementById('annotation-text'));
+  resetChoice('annotation_kind');
   formChanged();
 });
 document.getElementById('clear-all').addEventListener('click', () => {
   clearBox(document.getElementById('file'), document.getElementById('text'));
   clearBox(document.getElementById('annotation-file'), document.getElementById('annotation-text'));
+  ['input_file_type', 'genome', 'annotation_kind'].forEach(resetChoice);
+  showAnnotation();
   document.getElementById('result').innerHTML = '';
   formChanged();
 });

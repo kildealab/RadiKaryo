@@ -23,7 +23,8 @@ from RadiKaryo.radikaryo import run_radikaryo
 MAX_INPUT_BYTES = MAX_INPUT_MB * 1024 * 1024
 MAX_ANNOTATION_MB = 5                                # User-defined cytoband/centromere file (UCSC ones are < 100 kB)
 MAX_ANNOTATION_BYTES = MAX_ANNOTATION_MB * 1024 * 1024
-# Genome choices under "2. Genome" (the form's values), each turned into radikaryo's option in RadiKaryo/radikaryo.py
+# Genome choices under "Choose Genome Build" (the form's values), each turned into radikaryo's option in
+# RadiKaryo/radikaryo.py
 GENOMES = ("hs1", "hg38", "hg19", "generic", "user")
 
 # Shown at the bottom of the page.
@@ -153,10 +154,9 @@ def get(session):
               f"per cell, and download the summary file. Limit: {MAX_INPUT_MB} MB.", cls="lead"),
             Form(hx_post="/run", hx_target="#result", hx_disabled_elt="find button", hx_indicator="#busy",
                  hx_headers=json.dumps({CSRF_HEADER: csrf_token(session)}))(
-                # 1. Data: the SDD/SDR file. SDD is chosen when the page opens; RadiKaryo never guesses the file type,
-                # and stops with "Expected an SDR file, but the file given is an SDD file" when the choice is wrong.
+                # The SDD/SDR file, with no title of its own (it sits under "Input SDD or SDR files"). SDD is chosen when
+                # the page opens; RadiKaryo never guesses the file type, and stops with "Expected an SDR file, but the file given is an SDD file" when the choice is wrong.
                 Fieldset(
-                    Legend("1. Data"),
                     Div(choice("input_file_type", "sdd", "SDD (DNA damage)", checked=True),
                         choice("input_file_type", "sdr", "SDR (DNA mutations)"),
                         cls="choices"),
@@ -180,12 +180,13 @@ def get(session):
                     Textarea(name="data_text", id="text", rows=10, placeholder="...or paste the file contents here"),
                     Small("A chosen file is shown in the text box; editing the box uses your text instead."),
                 ),
-                # 2. Genome: where the centromeres (and cytobands) come from; Human T2T-CHM13v2.0 is chosen when the
+                # "Choose Genome Build": where the centromeres (and cytobands) come from; Human T2T-CHM13v2.0 is chosen when the
                 # page opens. First row: the three built-in human builds (left, centre, right); second row: Generic and
                 # User-defined, each between two of them (layout in style.css). "User-defined" opens the panel below
                 # (input.js shows and hides it), for one UCSC-style cytoband or centromere file.
+                # Heading styled like "Input SDD or SDR files" (style.css .form-heading)
+                H2("Choose Genome Build", cls="form-heading"),
                 Fieldset(
-                    Legend("2. Genome"),
                     Div(choice("genome", "hs1", "Human - Genome build T2T\u2011CHM13v2.0 (hs1) (2022)",   # \u2011: hyphen that never breaks the line
                                checked=True),
                         choice("genome", "hg38", "Human - Genome build GRCh38 (hg38) (2013)"),
@@ -195,7 +196,8 @@ def get(session):
                         cls="choices genomes"),
                     Div(
                         Div("Your file is a:", cls="kind-title"),
-                        Div(choice("annotation_kind", "cytoband", "Cytoband file (centromeres + cytobands)"),
+                        Div(choice("annotation_kind", "cytoband", "Cytoband file (centromeres + cytobands)",
+                                   checked=True),       # Ticked when "User-defined" is chosen
                             choice("annotation_kind", "centromere", "Centromere file (centromeres only)"),
                             cls="choices"),
                         Div("Drop a cytoband or centromere file here (.txt, .tsv or .csv, unzipped), or ",
@@ -214,14 +216,18 @@ def get(session):
                         id="annotation", hidden=True,
                     ),
                 ),
-                # Greyed out by input.js until data, a file type and a genome (and, for User-defined, the kind and
-                # file) are given; the line under it says what is still missing. Without JavaScript it stays
-                # clickable and /run reports what is missing.
-                Button("Submit", type="submit", id="draw"),
-                # Empties every file and text box and the results below (input.js); the choices stay as they are.
-                Button("Clear all fields", type="button", id="clear-all", cls="secondary outline"),
-                P(id="draw-hint"),
-                Span("Drawing karyograms...", id="busy", cls="htmx-indicator", aria_busy="true"),
+                # Buttons for the whole form, set apart from "Choose Genome Build" by a divider line (style.css
+                # .submit-area), so they read as part of the page rather than of the genome section.
+                Div(
+                    # Greyed out by input.js until data, a file type and a genome (and, for User-defined, the kind
+                    # and file) are given; the line under it says what is still missing. Without JavaScript it stays
+                    # clickable and /run reports what is missing.
+                    Button("Submit", type="submit", id="draw"),
+                    # Empties every file and text box and the results below (input.js); the choices stay as they are.
+                    Button("Clear all fields", type="button", id="clear-all", cls="secondary outline"),
+                    P(id="draw-hint"),
+                    Span("Drawing karyograms...", id="busy", cls="htmx-indicator", aria_busy="true"),
+                    cls="submit-area"),
             ),
             Div(id="result"),
             id="input",
@@ -287,9 +293,9 @@ async def run(req):
 
     # Nothing is guessed from the data: the visitor picks the file type and the genome.
     if input_file_type not in ("sdd", "sdr"):
-        return error_box("Please choose SDD or SDR under \"1. Data\".")
+        return error_box("Please choose SDD or SDR under \"Input SDD or SDR files\".")
     if genome not in GENOMES:
-        return error_box("Please choose a genome under \"2. Genome\".")
+        return error_box("Please choose a genome under \"Choose Genome Build\".")
 
     # User-defined genome: one cytoband or centromere file, of the kind the visitor says it is.
     annotation_kind, annotation_name, annotation_data = None, None, b""
@@ -297,7 +303,7 @@ async def run(req):
         annotation_kind = form.get("annotation_kind")
         if annotation_kind not in ("cytoband", "centromere"):
             return error_box("Please choose whether your file is a cytoband file or a centromere file "
-                             "under \"2. Genome\".")
+                             "under \"Choose Genome Build\".")
         annotation_upload = form.get("annotation_file")
         if annotation_upload is not None and getattr(annotation_upload, "filename", ""):
             # Its extension is kept, so RadiKaryo's messages name the file as the visitor knows it (e.g. "cytoBand.txt").
@@ -308,7 +314,7 @@ async def run(req):
             annotation_name = f"{annotation_kind}.txt"
             annotation_data = form.get("annotation_text", "").encode("utf-8")
         if not annotation_data.strip():
-            return error_box(f"No {annotation_kind} file given. Choose or paste one under \"2. Genome\".")
+            return error_box(f"No {annotation_kind} file given. Choose or paste one under \"Choose Genome Build\".")
         if len(annotation_data) > MAX_ANNOTATION_BYTES:
             return error_box(f"The {annotation_kind} file is larger than {MAX_ANNOTATION_MB} MB. "
                              "Cytoband and centromere files are usually well under 1 MB: check that it is the right file.")
@@ -324,7 +330,7 @@ async def run(req):
         data = form.get("data_text", "").encode("utf-8")
 
     if not data.strip():
-        return error_box("No data given. Choose a file or paste SDD/SDR data into the box under \"1. Data\".")
+        return error_box("No data given. Choose a file or paste SDD/SDR data into the box under \"Input SDD or SDR files\".")
 
     if job_slots.locked():                                      # Safeguard: a few big files at once could exhaust the server
         return error_box("The server is busy drawing other karyograms. Please try again in a minute.")

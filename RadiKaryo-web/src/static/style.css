@@ -70,8 +70,9 @@ main form textarea { text-align: left; }
 /* The two sections of the page: "How to use" and "Input SDD or SDR files". Headings centred like the rest;
    the guide's own text stays left-aligned for reading, in a centred column as wide as the form. */
 main > section { margin-top: 2.5rem; }
-main > section > h2 { text-align: center; font-size: 2rem; padding-bottom: 0.5rem;
+main > section > h2, main form > h2.form-heading { text-align: center; font-size: 2rem; padding-bottom: 0.5rem;
                       border-bottom: 1px solid var(--pico-muted-border-color); }
+main form > h2.form-heading { margin-top: 1rem; margin-bottom: 1.5rem; }
 .guide { max-width: 52rem; margin: 0 auto; }
 .guide h3 { font-size: 1.25rem; margin-top: 1.75rem; }
 .guide img { max-width: 100%; border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); }
@@ -88,7 +89,7 @@ main > section > h2 { text-align: center; font-size: 2rem; padding-bottom: 0.5re
 #how-to-use summary:hover .hint { text-decoration: underline; }
 #how-to-use .guide { padding-top: 1rem; }
 
-/* "1. Data" and "2. Genome": the choices of each section side by side, centred. */
+/* SDD/SDR and genome: the choices of each section side by side, centred. */
 main form > fieldset { margin-bottom: 1.5rem; }
 main form .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 2rem; margin-bottom: 1rem; }
 main form fieldset .choices > label { display: inline-flex; align-items: center; margin: 0; }
@@ -164,3 +165,7 @@ body.viewer-open { overflow: hidden; }
 
 /* Red warning above a paste box when its contents look like the other file type (input.js) */
 .type-warning { color: #d93526; font-weight: 600; margin: 0.5rem 0; }
+
+/* Submit and "Clear all fields": below a divider line like the section headings', with space above, so they belong to
+   the whole form and not to the "Choose Genome Build" section just above them */
+.submit-area { margin-top: 1rem; padding-top: 2rem; border-top: 1px solid var(--pico-muted-border-color); }
