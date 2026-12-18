@@ -1469,10 +1469,15 @@ function detailRender() {
   if (stackWidth) x += stackWidth + 24;
   // The panel is only as wide as its pieces need (at least wide enough for its toolbar, at most the window), so one homolog is not
   // left beside empty space. Wider content scrolls sideways.
+  // The region box keeps a column of its own at the right edge (rangeRoom), so it never covers the pieces: the content is centred
+  // when the panel has room for it, and moved left of that column when it has not (a narrow window); when even that does not fit,
+  // the view scrolls sideways and the column is past the last piece.
+  const showRange = !dSlot.pieces.every((p) => p.circular);
+  const rangeRoom = showRange ? D_LEGEND_WIDTH + 24 : 0;
   const panel = document.getElementById('detailPanel');
-  panel.style.width = Math.min(window.innerWidth - 16, Math.max(D_PANEL_MIN, x + 24)) + 'px';   // 16: the 8 px margin of #detail on each side
-  const width = Math.max(detailView.clientWidth, x);
-  const shift = Math.max(0, (width - x) / 2);                       // Centre the ruler and pieces when the panel is wider than they are
+  panel.style.width = Math.min(window.innerWidth - 16, Math.max(D_PANEL_MIN, x + 24 + rangeRoom)) + 'px';   // 16: the 8 px margin of #detail on each side
+  const width = Math.max(detailView.clientWidth, x + rangeRoom);
+  const shift = Math.max(0, Math.min((width - x) / 2, width - rangeRoom - x));   // Centred, unless that would reach the region box
   for (const column of columns) column.x += shift;
   for (const column of bandColumns) column.x += shift;
   detailSvg.setAttribute('width', width);
@@ -1516,8 +1521,7 @@ function detailRender() {
     if (column.piece.caption && !column.sister) svgElement(detailSvg, 'text', { x: column.x, y: D_HEAD + 17, class: 'caption' }, column.piece.caption);
   }
   // Left column: symbol legend and summary box, one under the other. When the window is too short for both, the legend's rows are
-  // squeezed (never below D_LEGEND_ROW_MIN). The region box sits apart, in the bottom right corner of the view.
-  const showRange = !dSlot.pieces.every((p) => p.circular);
+  // squeezed (never below D_LEGEND_ROW_MIN). The region box sits apart, in the bottom right corner of the view (see rangeRoom).
   const legendTop = 36 + D_HEAD;
   const spare = h - 8 - legendTop - 34 - D_LEFT_GAP - summaryHeight();
   const row = Math.max(D_LEGEND_ROW_MIN, Math.min(D_LEGEND_ROW, Math.floor(spare / legendItems().length)));
