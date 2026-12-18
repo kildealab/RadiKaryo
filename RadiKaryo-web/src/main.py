@@ -160,7 +160,8 @@ def get(session):
             Form(hx_post="/run", hx_target="#result", hx_disabled_elt="find button", hx_indicator="#busy",
                  hx_headers=json.dumps({CSRF_HEADER: csrf_token(session)}))(
                 # The SDD/SDR file, with no title of its own (it sits under "Input SDD or SDR files"). SDD is chosen when
-                # the page opens; RadiKaryo never guesses the file type, and stops with "Expected an SDR file, but the file given is an SDD file" when the choice is wrong.
+                # the page opens; RadiKaryo never guesses the file type, and stops with "Expected an SDR file, but the
+                # file given is an SDD file" when the choice is wrong.
                 Fieldset(
                     Div(choice("input_file_type", "sdd", "SDD (DNA damage)", checked=True),
                         choice("input_file_type", "sdr", "SDR (DNA mutations)"),
@@ -285,33 +286,39 @@ def site_footer():
     )
 
 # ------------------------------------------
-# Search engine robots crawlers and site verifications
+# Search engines: robots.txt, sitemap.xml and Google's site verification file
 # ------------------------------------------
-TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
-# Give verification routes priority
-
+# robots.txt and sitemap.xml are in static/; the paths come from BASE_DIR, so they work whatever folder the site is
+# started from. Google's verification file is in templates/, outside static/.
+TEMPLATES_DIR = BASE_DIR / "templates"
+GOOGLE_VERIFICATION_FILE = "google073cde33dc21f776.html"
 
 
 @rt('/robots.txt')
 def robots():
-    return FileResponse('static/robots.txt', media_type='text/plain')
+    """Sends static/robots.txt, which tells search engine crawlers what they may visit. Changes nothing."""
+    return FileResponse(BASE_DIR / "static" / "robots.txt", media_type="text/plain")
+
 
 @rt('/sitemap.xml')
 def sitemap():
-    return FileResponse('static/sitemap.xml', media_type='application/xml')
+    """Sends static/sitemap.xml, the list of the site's pages for search engines. Changes nothing."""
+    return FileResponse(BASE_DIR / "static" / "sitemap.xml", media_type="application/xml")
 
-@rt("/google073cde33dc21f776.html")
+
+@rt(f"/{GOOGLE_VERIFICATION_FILE}")
 def google_verification():
-    print("google073cde33dc21f776.html")
-    return FileResponse(
-        TEMPLATES_DIR / "google073cde33dc21f776.html",
-        media_type="text/html"
-    )
-verification_path = ("/google073cde33dc21f776.html",)
-for path in verification_path:
-    route = next(r for r in app.router.routes if r.path == path)
+    """Sends Google Search Console's verification file, which proves the site belongs to its owner. Changes nothing."""
+    return FileResponse(TEMPLATES_DIR / GOOGLE_VERIFICATION_FILE, media_type="text/html")
+
+
+# FastHTML's route for files in static/ (any address ending in .html, .txt, ...) was added first and would answer
+# these addresses with "not found"; moving their routes to the front of the list makes them answer first.
+for path in ("/robots.txt", "/sitemap.xml", f"/{GOOGLE_VERIFICATION_FILE}"):
+    route = next(r for r in app.router.routes if getattr(r, "path", None) == path)
     app.router.routes.remove(route)
     app.router.routes.insert(0, route)
+
 
 # ------------------------------------------
 # Running radikaryo
