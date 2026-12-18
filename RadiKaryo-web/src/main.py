@@ -95,30 +95,6 @@ app, rt = fast_app(
           Link(rel="icon", href=f"/favicon.ico?v={static_version('favicon.ico')}", type="image/x-icon")),
 )
 
-# # robots.txt for robots crawlers
-# robots_txt(
-#     app,
-#     allow_all=True,
-#     disallow_paths=["/run", "/demo", "/jobs"],
-#     sitemap_url="http://127.0.0.1:5001",
-#     crawl_delay=None
-# )
-#
-# # sitemap.xml
-# sitemap_xml(
-#     app,
-#     urls=[
-#         {"loc": "/", "changefreq": "daily", "priority": 1.0},
-#     ],
-#     loc_base="http://127.0.0.1:5001"
-# )
-#
-# # Move the SEO routes ahead of the static-file route
-# for path in ("/robots.txt", "/sitemap.xml"):
-#     route = next(r for r in app.router.routes if r.path == path)
-#     app.router.routes.remove(route)
-#     app.router.routes.insert(0, route)
-
 job_slots = asyncio.Semaphore(MAX_JOBS)
 
 
@@ -296,7 +272,13 @@ def site_footer():
         cls="site-footer",
     )
 
-# @rt('/test', methods=['GET'])
+# ------------------------------------------
+# Search engine robots crawlers and site verifications
+# ------------------------------------------
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+# Give verification routes priority
+
+
 
 @rt('/robots.txt')
 def robots():
@@ -305,6 +287,19 @@ def robots():
 @rt('/sitemap.xml')
 def sitemap():
     return FileResponse('static/sitemap.xml', media_type='application/xml')
+
+@rt("/google073cde33dc21f776.html")
+def google_verification():
+    print("google073cde33dc21f776.html")
+    return FileResponse(
+        TEMPLATES_DIR / "google073cde33dc21f776.html",
+        media_type="text/html"
+    )
+verification_path = ("/google073cde33dc21f776.html",)
+for path in verification_path:
+    route = next(r for r in app.router.routes if r.path == path)
+    app.router.routes.remove(route)
+    app.router.routes.insert(0, route)
 
 # ------------------------------------------
 # Running radikaryo
