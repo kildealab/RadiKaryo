@@ -325,7 +325,7 @@ largest original chromosome.
 6. For chromoplexy and ecDNA leading to acentric strands composed of multiple foreign DNA fragments, they receive their own slots
 after the sex chromosomes. They are labeled such that the original chromosomes that compose the acentric strand are labeled and a '*' is 
 present to indicate it is a derivative, not an original chromosome strand. (see exampleSDR_dicentrics_rings_cell0_karyogram_human.png, produced with `--save-png`).
-Note: the multi-foreign-fragment ecDNA are depicted pie-chart style, to represent 'how much' of each original chromosome is present in the new ecDNA fragment. 
+Note: the multi-foreign-fragment ecDNA are depicted in pie-chart style, to represent 'how much' of each original chromosome is present in the new ecDNA fragment. 
 
 <picture align = "center">
 <img src="images/SDR_karyogram.svg" width = "100%" alt="Different mutation representations from irradiated DNA"><br>
