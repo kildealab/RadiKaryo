@@ -43,7 +43,7 @@ pre { max-height: 50vh; overflow: auto; font-size: 1rem; padding: 0.75rem; }
 
 /* RadiKaryo version, centred just above the footer's divider line */
 .version-line { color: var(--pico-muted-color); text-align: center; margin: 2.5rem 0 0; }
-/* Bottom of the page: three sections (GitHub link; authors and last update; funder logos), well spaced */
+/* Bottom of the page: four sections (GitHub link; authors and last update; funder logos; host logo), well spaced */
 .site-footer { display: flex; flex-direction: column; align-items: center; gap: 2.75rem; margin-top: 1rem;
                padding: 1.5rem 0; border-top: 1px solid var(--pico-muted-border-color); }
 .footer-links { display: flex; justify-content: center; gap: 1.5rem; }
@@ -54,7 +54,7 @@ pre { max-height: 50vh; overflow: auto; font-size: 1rem; padding: 0.75rem; }
 .funders { text-align: center; }
 .funders small { display: block; color: var(--pico-muted-color); margin-bottom: 0.75rem; }
 .funder-logos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1.5rem 2.5rem; }
-.funder-logos img { height: 50px; width: auto; }
+.funder-logos img, .host img { height: 50px; width: auto; max-width: 100%; object-fit: contain; }
 
 /* Everything under the header centred, to match the title. The form is kept to a readable width. */
 p.lead { text-align: center; max-width: 52rem; margin-left: auto; margin-right: auto; }
@@ -169,3 +169,10 @@ body.viewer-open { overflow: hidden; }
 /* Submit and "Clear all fields": below a divider line like the section headings', with space above, so they belong to
    the whole form and not to the "Choose Genome Build" section just above them */
 .submit-area { margin-top: 1rem; padding-top: 2rem; border-top: 1px solid var(--pico-muted-border-color); }
+
+/* Footer: GitHub logo in front of its link, centred on the text line */
+.github-link { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* Host logo: transparent with dark text, so it gets a white box like the funder logos (seen in dark mode only) */
+.host img { background: #fff; padding: 0.4rem 0.6rem; border-radius: 4px; height: calc(50px + 0.8rem); }
+/* The GitHub logo is black: made white in dark mode so it stays visible */
+@media (prefers-color-scheme: dark) { .github-link img { filter: invert(1); } }

@@ -2,9 +2,10 @@
 name = "radikaryo-web"
 version = "0.1.0"
 description = "RadiKaryo website: upload or paste SDD/SDR data and view the karyograms"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "python-fasthtml>=0.12",
+    "python-fasthtml>=0.15.5",
+    "fastcore>=2.3.24",
     "python-dotenv>=1.0",
     "gunicorn>=22.0",
     "uvicorn-worker>=0.3",
