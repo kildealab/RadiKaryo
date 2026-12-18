@@ -1,4 +1,6 @@
 User-Agent: *
 Allow: /
-
+Disallow: /run
+Disallow: /jobs/
+Disallow: /demo/
 Sitemap: https://radikaryo.kildealab.com/sitemap.xml
