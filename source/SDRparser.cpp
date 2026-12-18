@@ -726,19 +726,27 @@ bool SDRparser::writeSummary(
     if (!subHeaders.empty())							// Explains every cell's "Mutations by chromosome" list, so it is written once here rather than per cell.
     {
         output << "Note on \"Mutations by chromosome\": a mutation involving several chromosomes is listed under each of them,\n"
-               << "except dicentrics, which are listed only under the chromosome drawn with two centromeres.\n"
-               << "\"Complex Genomic Rearrangements\" counts clusters with 4 or more pieces of a chromosome out of order or with broken-up\n"
-               << "material exchanged between chromosomes, plus one for every chromosome with a change that none of the other mutation\n"
-               << "types accounts for (e.g. an inversion reaching a chromosome end), even when it also has other mutations.\n"
-               << "Indels (insertions/deletions of < 100 bp) are counted once per site, under the chromosome that received them only\n"
-               << "(not the chromosomes the inserted bases were copied from). They are not drawn on the karyogram.\n\n";
+               << "except dicentrics, which are listed only under the chromosome drawn with two centromeres.\n\n";
     }
+
+    std::vector<std::pair<std::string, std::size_t>> overallTotals;		// Mutation counts summed over every cell, filled in by writeCellDataSummary
 
     for (const SDRsubHeader& subHeader : subHeaders)
     {
         writeSubHeaderSummary(output, subHeader);
-    	writeCellDataSummary(output, subHeader);
+    	writeCellDataSummary(output, subHeader, overallTotals);
     }
+
+    // Totals over all cells at the bottom of the file, matching the SDD summary's "Overall chromosome-associated damage".
+    output << "===================================\n";
+    output << "Overall mutations (all cells):\n";
+
+    for (const auto& [type, count] : overallTotals)
+    {
+        output << "  " << type << ": " << count << "\n";
+    }
+
+    output << "===================================\n";
 
     return true;
 }
@@ -847,7 +855,8 @@ void SDRparser::writeSubHeaderSummary(
 
 void SDRparser::writeCellDataSummary(
     std::ofstream& output, 							// Takes as input the input file summary path
-    const SDRsubHeader& rawSubHeader						// Accepts the SDR subheader to detect mutations and summarize them
+    const SDRsubHeader& rawSubHeader,						// Accepts the SDR subheader to detect mutations and summarize them
+    std::vector<std::pair<std::string, std::size_t>>& overallTotals		// Running totals over all cells; this cell's counts are added to it
     ) const
 {
 
@@ -872,21 +881,6 @@ void SDRparser::writeCellDataSummary(
     const std::vector<SDRchromosomeRingEvent> chromosomeRings = detectChromosomeRings(subHeader, numOriginalStrands);
     const std::vector<SDRdicentricEvent> dicentrics = detectDicentrics(subHeader, numOriginalStrands);
 
-    output << "Mutation Summary:\n";
-    output << "  Long Deletions: " << deletions.size() << "\n";
-    output << "  Balanced Inversions: " << inversions.size() << "\n";
-    output << "  Balanced Translocations: " << translocations.size() << "\n";
-    output << "  Extrachromosomal DNA (ecDNA): " << ecDNAs.size() << "\n";
-    output << "  Deletion-Inversions: " << delInvs.size() << "\n";
-    output << "  Deletion-Translocations: " << delTras.size() << "\n";
-    output << "  Deletion-Insertions: " << delInsertions.size() << "\n";
-    output << "  Chromoplexy: " << chromoplexy.size() << "\n";
-    output << "  Chromothripsis: " << chromothripsis.size() << "\n";
-    output << "  Complex Genomic Rearrangements: " << complexRearrangements << "\n";
-    output << "  Ring Chromosomes: " << chromosomeRings.size() << "\n";
-    output << "  Dicentrics: " << dicentrics.size() << "\n";
-    output << "  Indels (< 100 bp): " << indels.size() << "\n";
-
     // Per-chromosome breakdown, in the same layout as the SDD summary's "Damage by chromosome". Only chromosomes with at
     // least one mutation are listed, and only the mutation types they have. Uses the same counting as the web viewer's
     // chromosome popups (see countMutationsPerOriginalStrand), so the file and the viewer always agree.
@@ -895,11 +889,11 @@ void SDRparser::writeCellDataSummary(
 
     if (mutationsPerChromosome.empty())
     {
-        output << "\nNo chromosome-associated mutations found.\n";
+        output << "No chromosome-associated mutations found.\n";
     }
     else
     {
-        output << "\nMutations by chromosome:\n\n";				// Counting rule explained once at the top of the file, see writeSummary.
+        output << "Mutations by chromosome:\n\n";				// Counting rule explained once at the top of the file, see writeSummary.
 
         for (const auto& [chromosomeNumber, counts] : mutationsPerChromosome)
         {
@@ -910,6 +904,41 @@ void SDRparser::writeCellDataSummary(
                 output << "  " << type << ": " << count << "\n";
             }
         }
+    }
+
+    // Cell-wide totals per mutation type, written after the per-chromosome list. The same list is added to overallTotals
+    // so the file can end with totals over all cells.
+    const std::vector<std::pair<std::string, std::size_t>> cellTotals = {
+        {"Long Deletions", deletions.size()},
+        {"Balanced Inversions", inversions.size()},
+        {"Balanced Translocations", translocations.size()},
+        {"Extrachromosomal DNA (ecDNA)", ecDNAs.size()},
+        {"Deletion-Inversions", delInvs.size()},
+        {"Deletion-Translocations", delTras.size()},
+        {"Deletion-Insertions", delInsertions.size()},
+        {"Chromoplexy", chromoplexy.size()},
+        {"Chromothripsis", chromothripsis.size()},
+        {"Complex Genomic Rearrangements", complexRearrangements},
+        {"Ring Chromosomes", chromosomeRings.size()},
+        {"Dicentrics", dicentrics.size()},
+        {"Indels (< 100 bp)", indels.size()}
+    };
+
+    if (overallTotals.empty())
+    {
+        for (const auto& [type, count] : cellTotals)
+        {
+            overallTotals.emplace_back(type, 0);
+        }
+    }
+
+    output << "\n";
+    output << "Mutation Summary:\n";
+
+    for (std::size_t i = 0; i < cellTotals.size(); ++i)
+    {
+        output << "  " << cellTotals[i].first << ": " << cellTotals[i].second << "\n";
+        overallTotals[i].second += cellTotals[i].second;
     }
 
     output << "\n";

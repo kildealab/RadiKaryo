@@ -4,6 +4,8 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <utility>
+#include <cstddef>
 
 #include "SDRtypes.h"
 
@@ -56,7 +58,9 @@ private:
     // Write summary helper functions.
     void writeMasterHeaderSummary(std::ofstream& output) const;
     void writeSubHeaderSummary(std::ofstream& output, const SDRsubHeader& subHeader) const;
-    void writeCellDataSummary(std::ofstream& output, const SDRsubHeader& subHeader) const;
+    // Writes one cell's mutation counts and adds them to overallTotals (type name, count), which writeSummary prints after the last cell.
+    void writeCellDataSummary(std::ofstream& output, const SDRsubHeader& subHeader,
+                              std::vector<std::pair<std::string, std::size_t>>& overallTotals) const;
 
 };
 

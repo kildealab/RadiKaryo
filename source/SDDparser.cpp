@@ -1047,7 +1047,18 @@ void SDDparser::printHeaderSummary(
 {
 
 
-	// ------------------- First section is the radiation information ---------------------- //
+	// ------------------- First section is the general file information ---------------------- //
+	// Lists the descriptive header fields (who made the file, with what, and how) before the physics sections. Empty fields print N/A.
+	output << "-----------------------      General File Info"
+	       << "      -----------------------\n\n";
+
+	output << "SDD Version: " << (header.sdd_version.empty() ? "N/A" : header.sdd_version) << "\n";
+	output << "Software: " << (header.software.empty() ? "N/A" : header.software) << "\n";
+	output << "Author: " << (header.author.empty() ? "N/A" : header.author) << "\n";
+	output << "Simulation Details: " << (header.simulation_details.empty() ? "N/A" : header.simulation_details) << "\n";
+	output << "Additional Information: " << (header.additional_information.empty() ? "N/A" : header.additional_information) << "\n\n";
+
+	// ------------------- Second section is the radiation information ---------------------- //
 	output << "-----------------------     Incident Radiation Information"	
 	       << "      -----------------------\n\n";
 
@@ -1107,8 +1118,8 @@ void SDDparser::printHeaderSummary(
 
 	output << "Dose or fluence specified: " << doseOrFluenceMeaning(header.dose_or_fluence) << "\n"; 	// Dose or fluence summary
 
-	// ------------------ Second section is the target information ---------------------- //
-	output << "-----------------------      Radiation Target Information" <<
+	// ------------------ Third section is the target information ---------------------- //
+	output << "\n-----------------------      Radiation Target Information" <<
 		  "      -----------------------\n\n";
 
 	output << "Radiation incident on: " << (header.irradiation_target.empty() ? "N/A" : header.irradiation_target) << "\n";// Irradiation target
@@ -1152,7 +1163,7 @@ void SDDparser::printHeaderSummary(
 	    output << header.proliferation_status[0] << " (" << proliferationStatusMeaning(header.proliferation_status) << ")" << "\n";
 	}
 
-	// ------------------- Third section is the DNA damage and exposure information ---------------------- //
+	// ------------------- Fourth section is the DNA damage and exposure information ---------------------- //
 	output << "\n-----------------------      DNA Damage Information" <<
 		  "      -----------------------\n\n";
 
@@ -1272,7 +1283,7 @@ void SDDparser::printExposureSummary(
 
     output << "\n===============================================\n";
     
-    output << "Overall chromosome-associated damage:\n";			// Report the overall damages for all chromosomes over all exposures at the bottom of the summary file.
+    output << "Overall damage (all cells):\n";			// Report the overall damages for all chromosomes over all exposures at the bottom of the summary file.
 
     output << "  Base damages: "
            << overallBaseDamages << "\n";
@@ -1283,7 +1294,7 @@ void SDDparser::printExposureSummary(
     output << "  Double-strand breaks: "
            << overallDoubleStrandBreaks << "\n";
 
-    output << "=================================================\n";
+    output << "===============================================\n";
 
 }
 
