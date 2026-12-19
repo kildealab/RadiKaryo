@@ -1,4 +1,4 @@
-# RadiKaryo v1.8 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
+# RadiKaryo v1.9 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
 
 <p align="center"><img src="images/ascii-art-text.png" alt="RadiKaryo" width="795"></p>
 
@@ -7,7 +7,7 @@ Writing a C++ toolkit capable of parsing the Standard for DNA Damage<sup><a id="
 the Standard for DNA Repair<sup><a id="cite-2" href="#ref-2">[2]</a></sup> (SDR) header and data fields, and drawing the cairo-based karyogram visualizations
 of the associated damages and mutations. 
 
-**RadiKaryo v1.8 is compatible with SDD version 1.0 and SDR version 2.2.**
+**RadiKaryo v1.9 is compatible with SDD version 1.0 and SDR version 2.2.**
 
 This package is now capable of summarizing the SDD header fields and data fields into a single summary file. It can also optionally plot a 
 karyogram of the double-strand break and single-strand break locations onto the chromosomes the user passes in the SDD file header. 
@@ -65,7 +65,7 @@ The order of the arguments matters, and is always:
 | # | Argument | Meaning |
 |---|---|---|
 | 1 | `--sdd <file>` or `--sdr <file>` | Required, always first. The input is an SDD file (DNA damage) or an SDR file (mutations). |
-| 2 | `-k <genome>`, with `<genome>` one of `--hs1`, `--hg38`, `--hg19`, `-g`, `-u --centromere <file>` or `-u --cytoband <file>` | Optional. Draw one karyogram per cell. The genome, right after `-k`, says where the centromeres come from: `--hs1` human genome build T2T-CHM13v2.0 (hs1), `--hg38` GRCh38 (hg38) or `--hg19` GRCh37 (hg19) (centromeres, and cytobands in the zoomed view), `-g` generic genome (centromeres at 50% of each chromosome, no cytobands), `-u` your own centromere **or** cytoband file (see step 7). |
+| 2 | `-k <genome>`, with `<genome>` one of `--hs1`, `--hg38`, `--hg19`, `-m`, `-u --centromere <file>` or `-u --cytoband <file>` | Optional. Draw one karyogram per cell. The genome, right after `-k`, says where the centromeres come from: `--hs1` human genome build T2T-CHM13v2.0 (hs1), `--hg38` GRCh38 (hg38) or `--hg19` GRCh37 (hg19) (centromeres, and cytobands in the zoomed view), `-m` metacentric genome (centromeres at 50% of each chromosome, no cytobands), `-u` your own centromere **or** cytoband file (see step 7). |
 | 3 | `--save-png`, `--save-svg`, `--save-zip` | Optional, only after `-k` and its genome (and its file). Save the karyograms as files instead of opening the web viewer (see below). They can be combined, in any order among themselves. |
 | 4 | `<output directory>` | Optional, always the last argument. Folder for all outputs (summary file, karyograms, web viewer), created if it does not exist. Default: the folder of the input file. It must not be an existing file. |
 
@@ -85,7 +85,7 @@ Examples:
 ./radikaryo --sdd exampleSDD.txt -k --hs1
 ./radikaryo --sdr exampleSDR.txt
 ./radikaryo --sdr exampleSDR.txt -k --hs1
-./radikaryo --sdr exampleSDR.txt -k -g
+./radikaryo --sdr exampleSDR.txt -k -m
 ./radikaryo --sdr exampleSDR.txt -k --hs1 --save-png
 ./radikaryo --sdr exampleSDR.txt -k --hs1 --save-svg
 ./radikaryo --sdr exampleSDR.txt -k --hs1 --save-png --save-svg
@@ -94,7 +94,7 @@ Examples:
 ./radikaryo --sdr exampleSDR.txt -k --hs1 --save-png results/
 ./radikaryo --sdr exampleSDR.txt -k --hg38
 ./radikaryo --sdd exampleSDD.txt -k --hg19 --save-png
-./radikaryo --sdr exampleSDR.txt -k -g results/
+./radikaryo --sdr exampleSDR.txt -k -m results/
 ./radikaryo --sdr exampleSDR.txt -k -u --cytoband cytoBand.txt
 ./radikaryo --sdr exampleSDR.txt -k -u --cytoband cytoBand.csv --save-png results/
 ./radikaryo --sdd exampleSDD.txt -k -u --centromere centromeres.txt
@@ -104,7 +104,7 @@ Examples:
 Each run writes a `<input>_summary.txt` file to the output directory (the input file's folder unless another is given). The summary
 file starts with the RadiKaryo version that produced it. If `-k` is passed, one karyogram is drawn per exposure/cell found in the file:
 
-**By default**, all karyograms are placed in a single self-contained HTML file, `<input>_karyograms_<human_hs1|human_hg38|human_hg19|generic|user>.html`, written to a
+**By default**, all karyograms are placed in a single self-contained HTML file, `<input>_karyograms_<human_hs1|human_hg38|human_hg19|metacentric|user>.html`, written to a
   `temp` folder in the output directory (created if it does not exist yet) and opened in your default web browser. The full path of the HTML
   file is always printed, so it can be reopened later. Rerunning on the same input replaces the file. The top of the viewer shows the
   RadiKaryo version on the left and the input file name in the middle. In the viewer you can:
@@ -119,11 +119,11 @@ file starts with the RadiKaryo version that produced it. If `-k` is passed, one 
     `-k -u --cytoband`, a cytoband strip is drawn to the right of each piece, following where each stretch of the piece came from. 
   - download the karyogram shown as a PNG or SVG, or all karyograms as a zip file.
 
-**With `--save-png` and/or `--save-svg`**, no viewer is created; instead one `<input>_cell<N>_karyogram_<human_hs1|human_hg38|human_hg19|generic|user>.png` and/or `.svg`
+**With `--save-png` and/or `--save-svg`**, no viewer is created; instead one `<input>_cell<N>_karyogram_<human_hs1|human_hg38|human_hg19|metacentric|user>.png` and/or `.svg`
   is written to the output directory per cell. The two options can be combined, in any order.
 
 **With `--save-zip`**, no viewer is created and no loose image files are written; instead all karyograms are put in a single
-  `<input>_karyograms_<human_hs1|human_hg38|human_hg19|generic|user>.zip` in the output directory (one `<input>_cell<N>_karyogram_<human_hs1|human_hg38|human_hg19|generic|user>` image per cell, stored
+  `<input>_karyograms_<human_hs1|human_hg38|human_hg19|metacentric|user>.zip` in the output directory (one `<input>_cell<N>_karyogram_<human_hs1|human_hg38|human_hg19|metacentric|user>` image per cell, stored
   uncompressed). The zip holds PNGs by default, SVGs if `--save-svg` is also given, and both if `--save-png` and `--save-svg` are both given.
   This is handy for large files, where one image per cell would clutter the input folder.
 
@@ -137,11 +137,11 @@ file starts with the RadiKaryo version that produced it. If `-k` is passed, one 
   final status line. For example:
 
 ```
-RadiKaryo v1.8
+RadiKaryo v1.9
 SDR file processing: exampleSDR.txt...
 Processing cell X/'TOTAL' (Cell ID Y)...
 Summary written to: "exampleSDR_summary.txt"
-Karyograms written to: "exampleSDR_karyograms_generic.zip" (N files)
+Karyograms written to: "exampleSDR_karyograms_metacentric.zip" (N files)
 Karyograms not generated for the following cells due to absent SDR data: 
 All 'TOTAL' cells processed successfully.
 ```
@@ -161,11 +161,11 @@ or the mutations on each chromosome, respectively, you can choose where the cent
 | `-k --hs1` | Human, from the acen bands of the built-in T2T-CHM13v2.0 (hs1) cytoband table | T2T-CHM13v2.0 (hs1) |
 | `-k --hg38` | Human, from the acen bands of the built-in GRCh38 (hg38) cytoband table | GRCh38 (hg38) |
 | `-k --hg19` | Human, from the acen bands of the built-in GRCh37 (hg19) cytoband table | GRCh37 (hg19) |
-| `-k -g` | Generic, at 49-51% of each chromosome | None |
+| `-k -m` | Metacentric, at 49-51% of each chromosome | None |
 | `-k -u --centromere <file>` | From your centromere file | None |
 | `-k -u --cytoband <file>` | From the acen bands of your cytoband file | From your cytoband file |
 
-Note: If using SDR files from MEDRAS-MC<sup><a id="cite-3" href="#ref-3">[3]</a></sup> output, please specify `-k -g` for now, as MEDRAS-MC assumes centromere locations at 50% of the chromosome length.
+Note: If using SDR files from MEDRAS-MC<sup><a id="cite-3" href="#ref-3">[3]</a></sup> output, please specify `-k -m` for now, as MEDRAS-MC assumes centromere locations at 50% of the chromosome length.
 
 7. **Your own centromere or cytoband file (`-k -u`).** Give exactly one file: a cytoband file already contains the centromeres (its `acen` bands),
 so giving both is refused. The files are the plain-text tables of the UCSC Genome Browser (e.g. `cytoBand.txt` or `centromeres.txt` from
@@ -191,6 +191,8 @@ https://hgdownload.soe.ucsc.edu/downloads.html), or the same columns written by 
 
 	f. **Warnings** (printed once per input file): chromosomes without a centromere in the file (drawn at 50%), chromosomes without bands, chromosome
 	   sizes in the SDD/SDR file that differ by more than 1% from the cytoband file, and centromere-file centromeres that end past the chromosome.
+	   The size warning is also printed for the built-in human builds (`-k --hs1`, `--hg38`, `--hg19`), naming the build. `-k -m` has no
+	   reference sizes, so it prints none.
 
 8. IMPORTANT: The karyogram can now handle the user passing 'Chromosome sizes' in the SDD and SDR header in the following three ways 
 (example for human chromosomes) :
@@ -206,7 +208,7 @@ In the SDD/SDR chromosome sizes header, please specify Y chromosome size before 
 (the second with a dashed outline, like every second homolog) and no Y slot. The summary files list chromosomes by their position in the
 header, so the two X chromosomes are reported as separate chromosome numbers (e.g. 45 and 46 for a 46-chromosome genome).
 The plotter also works for any number of chromosomes, as long as the sizes follow one of the layouts above. The built-in `--hs1`, `--hg38` and `--hg19` tables only cover
-chromosomes 1-22, X and Y (others are drawn with the generic centromere); for other genomes use `-k -g`, or `-k -u` with a file that names every chromosome.
+chromosomes 1-22, X and Y (others are drawn with the generic centromere); for other genomes use `-k -m`, or `-k -u` with a file that names every chromosome.
 
 If the user desires, the cell cycle phase can also be specified in the SDD header, and the karyogram plotter will account for if the cell cycle phase 
 is pre-replication (G0 or G1 phase) or post-replication (S, G2, M phase). If the user passes '0' (unspecified) as the cell cycle phase, the parser will infer
@@ -225,10 +227,11 @@ LISTED IN THE SDD HEADER, OTHERWISE THE KARYOGRAM PLOTTER WILL BE INCORRECT****
 
 ### WHAT IS SUMMARIZED IN THE SDD FILE SUMMARY:
 All important header fields are interpreted and summarized in a text format at the beginning of the summary file.
-The header summary is separated into 3 main subsections:
-1. Incident Radiation Information - describes the type of radiation particle simulated.
-2. Radiation Target Information - describes the cell/nucleus model that was irradiated in the simulation.
-3. DNA Damage Information - describes the damage definition for the appearance of Double Strand Breaks, and other exposure information.
+The header summary is separated into 4 main subsections:
+1. General File Info - SDD version, software, author, simulation details and any additional information given in the header.
+2. Incident Radiation Information - describes the type of radiation particle simulated.
+3. Radiation Target Information - describes the cell/nucleus model that was irradiated in the simulation.
+4. DNA Damage Information - describes the damage definition for the appearance of Double Strand Breaks, and other exposure information.
 
 The data block is summarized under the subsection 'Chromosome Damages', where the following information is summarized:
 1. The number of cell exposures contained in the SDD file (number of cells irradiated).
@@ -245,7 +248,7 @@ The data block is summarized under the subsection 'Chromosome Damages', where th
 
 1. All chromosomes passed by the user are plotted with distinct colors for visual clarity.
 2. Centromeric positions using the `-k --hs1`/`--hg38`/`--hg19` (human T2T-CHM13v2.0, GRCh38, GRCh37) or `-k -u` (your own file) option are adjusted to the chromosome being drawn,
-whereas `-k -g` draws the generic centromere locations at approximately 50% of the chromosomes length. 
+whereas `-k -m` draws metacentric centromeres, at approximately 50% of the chromosomes length. 
 3. Double-strand breaks are denoted using black lines spanning slightly more than the width of the chromosome to distinguish from single-strand breaks.
 4. Single-strand breaks are denoted using white lines on the chromosomes and the line lengths are scaled based on the number of single-strand breaks 
 within a given damage site (i.e. a given SDD data row) (usually between 0-5 SSBs). 
@@ -259,12 +262,13 @@ within a given damage site (i.e. a given SDD data row) (usually between 0-5 SSBs
 1. SDR version, author, associated SDD file that produced the SDR file from the MEDRAS-MC output.
 2. Number of chromosomes listed and their respective sizes in mega base pairs.
 3. Per cell summary of the cell subheader (number of double-strand breaks and misrepairs).
-4. Number of mutations per each type for each cell.
-5. Number of mutations per each type per chromosome in the specified cell ("Mutations by chromosome"). Only chromosomes with mutations, and only
+4. Number of mutations per each type per chromosome in the specified cell ("Mutations by chromosome"). Only chromosomes with mutations, and only
    the mutation types they have, are listed. A mutation involving several chromosomes (e.g. a translocation) is listed under each of them,
    except dicentrics, which are listed only under the chromosome drawn with two centromeres (not under the partner left acentric). A note at
    the top of the summary file explains this. A chromosome with a change that none of the other mutation types below explains is counted
    as one complex genomic rearrangement, in the per-chromosome list, the cell's mutation totals and the karyogram's summary box.
+5. Number of mutations per each type for each cell ("Mutation Summary"), written after the per-chromosome list.
+   The end of the file gives the same totals summed over all cells ("Overall mutations (all cells)").
 6. Indel mutations are detected and counted in the SDR summary file (per cell and per chromosome), the summary box at the top of each
    karyogram and the per-chromosome label popups, but they are not drawn. Each indel site is counted once, under the chromosome that received it.
 
@@ -325,7 +329,7 @@ largest original chromosome.
 6. For chromoplexy and ecDNA leading to acentric strands composed of multiple foreign DNA fragments, they receive their own slots
 after the sex chromosomes. They are labeled such that the original chromosomes that compose the acentric strand are labeled and a '*' is 
 present to indicate it is a derivative, not an original chromosome strand. (see exampleSDR_dicentrics_rings_cell0_karyogram_human.png, produced with `--save-png`).
-Note: the multi-foreign-fragment ecDNA are depicted in pie-chart style, to represent 'how much' of each original chromosome is present in the new ecDNA fragment. 
+Note: the multi-foreign-fragment ecDNA are depicted pie-chart style, to represent 'how much' of each original chromosome is present in the new ecDNA fragment. 
 
 <picture align = "center">
 <img src="images/SDR_karyogram.svg" width = "100%" alt="Different mutation representations from irradiated DNA"><br>
@@ -486,14 +490,14 @@ karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenom
 ```
 
 **Choosing the centromeres and cytobands:** each drawing function also has an overload that takes a `radikaryo::GenomeAnnotation` in place of
-`humanGenome`: `radikaryo::humanGenomeAnnotation()` (the same as `-k --hs1`; pass `radikaryo::HumanGenomeBuild::GRCh38` or `::GRCh37` for `--hg38`/`--hg19`), an empty `radikaryo::GenomeAnnotation()` (the same as `-k -g`), or one read
+`humanGenome`: `radikaryo::humanGenomeAnnotation()` (the same as `-k --hs1`; pass `radikaryo::HumanGenomeBuild::GRCh38` or `::GRCh37` for `--hg38`/`--hg19`), an empty `radikaryo::GenomeAnnotation()` (the same as `-k -m`), or one read
 from your own file with `radikaryo::loadUserGenomeAnnotation()` (the same as `-k -u`; pass the path you use and an empty string for the other):
 
 ```cpp
 radikaryo::GenomeAnnotation annotation;
 if (radikaryo::loadUserGenomeAnnotation(/*centromerePath=*/"", /*cytobandPath=*/"cytoBand.txt", annotation))
 {
-    karyogram.warnAboutAnnotation(annotation, parser.getMasterHeader().intactChromosomeSizes);   // Optional: the -k -u warnings
+    karyogram.warnAboutAnnotation(annotation, parser.getMasterHeader().intactChromosomeSizes);   // Optional: the size and centromere warnings
     karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, annotation, "cell0_karyogram.png");
 }
 ```
@@ -517,7 +521,7 @@ karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenom
 | `bool generateSDRkaryogram(masterHeader, subHeader, humanGenome, outputFilename, format = PNG)` | Draws a structural-rearrangement karyogram for one cell exposure from SDR data and writes it to a PNG or SVG file. |
 | `bool generateSDRkaryogram(masterHeader, subHeader, humanGenome, imageBytes, format = PNG)` | Same drawing, but returns the image in `imageBytes` instead of writing a file. |
 | The four functions above with `const GenomeAnnotation& annotation` in place of `humanGenome` | Same drawing, with the centromeres (and, in the web viewer, cytobands) of `annotation`. |
-| `void warnAboutAnnotation(annotation, chromosomeSizes)` | Prints the `-k -u` warnings (missing chromosomes, sizes differing by more than 1%, centromeres past the chromosome end) for one file's chromosome sizes. Changes nothing. |
+| `void warnAboutAnnotation(annotation, chromosomeSizes, annotationSource = "")` | Prints the annotation warnings (missing chromosomes, sizes differing by more than 1%, centromeres past the chromosome end) for one file's chromosome sizes, for a built-in human build or a `-k -u` file. `annotationSource` names the annotation in the messages, e.g. `"GRCh38 (hg38) genome build"`; empty gives "cytoband file" or "centromere file". Changes nothing. |
 | `const std::vector<KaryogramLabelRegion>& getLabelRegions() const` | Where each chromosome label was drawn in the last karyogram (box in image pixels, plus the chromosome/strand IDs of homolog 1 and 2). Used for the viewer's clickable labels. |
 
 `humanGenome = true` draws the T2T-CHM13v2.0 human centromeres; `false` uses a generic centromere at the midpoint of each chromosome.

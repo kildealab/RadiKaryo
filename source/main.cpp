@@ -60,7 +60,7 @@ namespace
             << "  ./radikaryo --sdr <SDR file> [-k <genome> [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
             << "  ./radikaryo --help\n"
             << "  ./radikaryo --version\n"
-            << "  <genome> is --hs1, --hg38, --hg19, -g, -u --centromere <file> or -u --cytoband <file> (see 2. below)\n\n"
+            << "  <genome> is --hs1, --hg38, --hg19, -m, -u --centromere <file> or -u --cytoband <file> (see 2. below)\n\n"
             << "The arguments must be given in this order:\n"
             << "  1. --sdd <file>   Input is an SDD file (DNA damage), or\n"
             << "     --sdr <file>   Input is an SDR file (mutations)\n"
@@ -69,7 +69,7 @@ namespace
             << "     --hs1          human genome build T2T-CHM13v2.0 (hs1): centromeres, and cytobands in the zoomed view, or\n"
             << "     --hg38         the same with human genome build GRCh38 (hg38), or\n"
             << "     --hg19         the same with human genome build GRCh37 (hg19), or\n"
-            << "     -g             generic genome: centromeres at 50% of each chromosome, no cytobands, or\n"
+            << "     -m             metacentric genome: centromeres at 50% of each chromosome, no cytobands, or\n"
             << "     -u --centromere <file>\n"
             << "                    your own centromeres (UCSC-style text: chrom, start, end),\n"
             << "                    positions in bp along the input file's chromosomes, no cytobands, or\n"
@@ -95,7 +95,7 @@ namespace
             << "  ./radikaryo --sdd exampleSDD.txt -k --hs1\n"
             << "  ./radikaryo --sdr exampleSDR.txt\n"
             << "  ./radikaryo --sdr exampleSDR.txt -k --hg38\n"
-            << "  ./radikaryo --sdr exampleSDR.txt -k -g\n"
+            << "  ./radikaryo --sdr exampleSDR.txt -k -m\n"
             << "  ./radikaryo --sdr exampleSDR.txt -k --hs1 --save-png\n"
             << "  ./radikaryo --sdr exampleSDR.txt -k --hs1 --save-png --save-svg\n"
             << "  ./radikaryo --sdr exampleSDR.txt -k --hs1 --save-zip\n"
@@ -114,7 +114,7 @@ namespace
         std::string filename;					// Input file given after --sdd/--sdr
         std::string outputDirectory;				// Where the summary and karyograms go; empty = the input file's folder
         bool drawKaryogram = false;				// -k
-        std::string genomeType;					// After -k: "human_hs1" (--hs1), "human_hg38" (--hg38), "human_hg19" (--hg19), "generic" (-g)
+        std::string genomeType;					// After -k: "human_hs1" (--hs1), "human_hg38" (--hg38), "human_hg19" (--hg19), "metacentric" (-m)
         							// or "user" (-u), kept in the output file names
         std::string centromereFile;				// -k -u --centromere <file>
         std::string cytobandFile;				// -k -u --cytoband <file>
@@ -133,10 +133,10 @@ namespace
         return arg == "-k";
     }
 
-    // The genome options that follow -k: a built-in human build, generic centromeres, or the user's own file.
+    // The genome options that follow -k: a built-in human build, metacentric centromeres, or the user's own file.
     bool isGenomeOption(const std::string& arg)
     {
-        return arg == "--hs1" || arg == "--hg38" || arg == "--hg19" || arg == "-g" || arg == "-u";
+        return arg == "--hs1" || arg == "--hg38" || arg == "--hg19" || arg == "-m" || arg == "-u";
     }
 
     bool isAnnotationOption(const std::string& arg)
@@ -147,7 +147,7 @@ namespace
     // The karyogram option and genome as the user typed them, for the examples in error messages.
     std::string karyogramOptionText(const std::string& genomeType)
     {
-        return genomeType == "generic" ? "-k -g" : genomeType == "user" ? "-k -u"
+        return genomeType == "metacentric" ? "-k -m" : genomeType == "user" ? "-k -u"
              : genomeType == "human_hg38" ? "-k --hg38" : genomeType == "human_hg19" ? "-k --hg19" : "-k --hs1";
     }
 
@@ -174,7 +174,7 @@ namespace
         else if (isGenomeOption(arg))
         {
             std::cerr << (commandLine.drawKaryogram && !afterOutputDirectory
-                ? std::string("ERROR: Give -k only one genome: --hs1, --hg38, --hg19, -g or -u.\n")
+                ? std::string("ERROR: Give -k only one genome: --hs1, --hg38, --hg19, -m or -u.\n")
                 : "ERROR: " + arg + " must come right after -k, e.g. " + example + " -k " + arg
                   + (arg == "-u" ? " --cytoband cytoBand.txt" : "") + "\n");
         }
@@ -199,11 +199,11 @@ namespace
             std::cerr << "ERROR: " << arg << " was given more than once.\n";
         }
         else if (arg == "--hg37" || arg == "--grch38" || arg == "--grch37" || arg == "--t2t" || arg == "--chm13"
-                 || arg == "-hs1" || arg == "-hg38" || arg == "-hg19" || arg == "--g" || arg == "--u")	// Near misses of the genome options
+                 || arg == "-hs1" || arg == "-hg38" || arg == "-hg19" || arg == "--m" || arg == "--u")	// Near misses of the genome options
         {
             std::cerr << "ERROR: Unknown command-line option: " << arg << "\n"
                       << "After -k, give the genome as --hs1 (human T2T-CHM13v2.0), --hg38 (human GRCh38), --hg19 (human GRCh37),\n"
-                      << "-g (generic) or -u (your own centromere or cytoband file).\n";
+                      << "-m (metacentric) or -u (your own centromere or cytoband file).\n";
         }
         else if (arg == "--centromeres" || arg == "--cytobands")
         {
@@ -251,11 +251,11 @@ namespace
 
     // Reads the command line into commandLine. The order is fixed:
     //   ./radikaryo --sdd|--sdr <input file> [-k <genome> [--save-png] [--save-svg] [--save-zip]] [<output directory>]
-    //   with <genome> one of --hs1, --hg38, --hg19, -g, -u --centromere <file>, -u --cytoband <file>
+    //   with <genome> one of --hs1, --hg38, --hg19, -m, -u --centromere <file>, -u --cytoband <file>
     //   ./radikaryo -h|--help
     //   ./radikaryo -v|--version
     // -k writes karyograms and is always followed by one genome: --hs1, --hg38 or --hg19 (built-in human builds T2T-CHM13v2.0, GRCh38,
-    // GRCh37), -g (generic centromeres) or -u (the user's own annotation). -u must be followed by exactly one of --centromere <file> or
+    // GRCh37), -m (metacentric centromeres) or -u (the user's own annotation). -u must be followed by exactly one of --centromere <file> or
     // --cytoband <file>. The --save options may only follow -k and its genome (and its file), in any order among themselves. The output directory, if given, is always the last argument.
     // The word after --sdd/--sdr is always taken as the file name, so "-" stays available for reading the data from the terminal later.
     // Prints an error and returns false on any malformed input. Expects argc >= 2.
@@ -305,7 +305,7 @@ namespace
         commandLine.filename = argv[2];
         int i = 3;
 
-        // 2. Optional -k, always followed by one genome: --hs1, --hg38, --hg19, -g, or -u with exactly one annotation file
+        // 2. Optional -k, always followed by one genome: --hs1, --hg38, --hg19, -m, or -u with exactly one annotation file
         if (i < argc && isKaryogramOption(argv[i]))
         {
             commandLine.drawKaryogram = true;
@@ -314,14 +314,14 @@ namespace
             if (i >= argc || !isGenomeOption(argv[i]))
             {
                 std::cerr << "ERROR: -k needs a genome right after it: --hs1 (human T2T-CHM13v2.0), --hg38 (human GRCh38),\n"
-                          << "--hg19 (human GRCh37), -g (generic) or -u (your own centromere or cytoband file), e.g.\n"
+                          << "--hg19 (human GRCh37), -m (metacentric) or -u (your own centromere or cytoband file), e.g.\n"
                           << first << " " << commandLine.filename << " -k --hs1\n";
                 return false;
             }
 
             const std::string genome = argv[i];
             commandLine.genomeType = (genome == "--hs1") ? "human_hs1" : (genome == "--hg38") ? "human_hg38" : (genome == "--hg19") ? "human_hg19"
-                                   : (genome == "-g") ? "generic" : "user";
+                                   : (genome == "-m") ? "metacentric" : "user";
             i++;
 
             if (genome == "-u")
@@ -784,7 +784,7 @@ namespace
 
 
 
-int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <file> or --sdr <file>, optionally -k with --hs1/--hg38/--hg19 (human builds), -g (generic) or -u (own file) to draw karyograms, optionally --save-png/--save-svg/--save-zip, optionally the output directory. See printUsage().
+int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <file> or --sdr <file>, optionally -k with --hs1/--hg38/--hg19 (human builds), -m (metacentric) or -u (own file) to draw karyograms, optionally --save-png/--save-svg/--save-zip, optionally the output directory. See printUsage().
 {
 
     // ---------------------------------------
@@ -840,7 +840,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
     const bool drawKaryogram = commandLine.drawKaryogram;
     const std::string genomeType = commandLine.genomeType;
 
-    // Centromeres and cytobands to draw: a built-in human build (-k --hs1, --hg38, --hg19), none (-k -g: generic centromeres), or the user's file (-k -u).
+    // Centromeres and cytobands to draw: a built-in human build (-k --hs1, --hg38, --hg19), none (-k -m: metacentric centromeres), or the user's file (-k -u).
     GenomeAnnotation userAnnotation;
 
     if (genomeType == "user")
@@ -854,15 +854,15 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
         }
     }
 
-    // Genome named in the detailed view's title: the user's file name, or "generic" (the built-in builds carry their own name).
+    // Genome named in the detailed view's title: the user's file name, or "metacentric" for -m (the built-in builds carry their own name).
     if (genomeType == "user")
     {
         userAnnotation.name = std::filesystem::path(commandLine.cytobandFile.empty() ? commandLine.centromereFile
                                                                                       : commandLine.cytobandFile).filename().string();
     }
-    else if (genomeType == "generic")
+    else if (genomeType == "metacentric")
     {
-        userAnnotation.name = "generic";
+        userAnnotation.name = "metacentric";
     }
 
     const GenomeAnnotation& annotation =
@@ -928,7 +928,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
         {
 	    Karyogram karyogram;					// Instantiate the Karyogram object karyogram
 
-	    if (genomeType != "generic")				// Once per file: how the human build or user annotation fits its chromosomes
+	    if (genomeType != "metacentric")				// Once per file: how the human build or user annotation fits its chromosomes
 	    {
 		karyogram.warnAboutAnnotation(annotation, parser.getMasterHeader().intactChromosomeSizes, annotationSource);
 	    }
@@ -1053,7 +1053,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
 
         Karyogram karyogram;						// Instantiate the Karyogram object called karyogram.
 
-        if (genomeType != "generic")					// Once per file: how the human build or user annotation fits its chromosomes
+        if (genomeType != "metacentric")					// Once per file: how the human build or user annotation fits its chromosomes
         {
             karyogram.warnAboutAnnotation(annotation, header.chromosome_sizes, annotationSource);
         }

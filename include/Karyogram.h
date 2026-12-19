@@ -214,7 +214,7 @@ public:
 	const std::vector<double>& doseOrFluence,	// Look at SDD header for dose or fluence to be summarized in Karyogram.
 	const std::vector<int>& incidentParticles,	// Look at SDD header for 'Incident Particles' to be summarized in karyogram.
 	const std::vector<Exposure>& exposures,		// Loop through Exposures object to label chromosome IDs onto the karyogram
-	bool humanGenome,				// -k --hs1 (true): T2T-CHM13v2.0 centromeres, and cytobands in the zoomed view. -k -g (false): generic centromeres at 49-51% of each chromosome, no cytobands.
+	bool humanGenome,				// -k --hs1 (true): T2T-CHM13v2.0 centromeres, and cytobands in the zoomed view. -k -m (false): metacentric centromeres at 49-51% of each chromosome, no cytobands.
         const std::string& outputFilename,		// Specify generic output file name combining the input file prefix with the suffix "_karyogram.png"
         KaryogramFormat format = KaryogramFormat::PNG	// File format: PNG by default, or SVG (vector image, e.g. for "_karyogram.svg").
     );
@@ -222,7 +222,7 @@ public:
     bool generateSDRkaryogram(				// Function to generate the karyogram of the rearrangements in an SDR file
 	const SDRmasterHeader& masterHeader,		// One master header per SDR file containing most importantly the sizes of the original chromosomes before mutations
 	const SDRsubHeader& subHeader,			// One subheader per cell in the SDR file, iterate through each subheader for each cell
-	bool humanGenome,				// -k --hs1 (true): T2T-CHM13v2.0 centromeres and cytobands. -k -g (false): generic centromeres, no cytobands.
+	bool humanGenome,				// -k --hs1 (true): T2T-CHM13v2.0 centromeres and cytobands. -k -m (false): metacentric centromeres, no cytobands.
 	const std::string& outputFilename,		// Output file names for the summary file and the karyogram drawing.
 	KaryogramFormat format = KaryogramFormat::PNG	// File format: PNG by default, or SVG (vector image).
     );
@@ -248,8 +248,8 @@ public:
 	KaryogramFormat format = KaryogramFormat::PNG
     );
 
-    // Overloads drawing with any annotation instead of -k --hs1/-k -g: e.g. one read by loadUserGenomeAnnotation() (-k -u), humanGenomeAnnotation() (-k --hs1)
-    // or an empty GenomeAnnotation() (-k -g). Same drawing as above.
+    // Overloads drawing with any annotation instead of -k --hs1/-k -m: e.g. one read by loadUserGenomeAnnotation() (-k -u), humanGenomeAnnotation() (-k --hs1)
+    // or an empty GenomeAnnotation() (-k -m). Same drawing as above.
     bool generateSDDkaryogram(const std::vector<double>& chromosomeSizes, const std::vector<double>& cellCyclePhase, const std::vector<double>& doseOrFluence,
         const std::vector<int>& incidentParticles, const std::vector<Exposure>& exposures, const GenomeAnnotation& annotation,
         const std::string& outputFilename, KaryogramFormat format = KaryogramFormat::PNG);

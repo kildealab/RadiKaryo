@@ -37,7 +37,7 @@ struct KaryogramDetailSegment                   // One stretch of a drawn chromo
     double originEndMbp = -1.0;
     std::string originName;                     // Homolog the material came from, e.g. "Chromosome 5, homolog 2"; empty for white gaps or when not known.
     double originLengthMbp = -1.0;              // Length of that chromosome in the file, so the zoomed view can scale its cytobands to it; -1 draws no
-                                                // cytobands (no cytobands for that chromosome, e.g. -k -g, or a white gap).
+                                                // cytobands (no cytobands for that chromosome, e.g. -k -m, or a white gap).
 };
 
 struct KaryogramDetailMarker                    // A feature too small to see at most zoom levels, e.g. an indel, marked with a pointer.
