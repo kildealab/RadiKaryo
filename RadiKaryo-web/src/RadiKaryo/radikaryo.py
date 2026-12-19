@@ -6,14 +6,14 @@ from app.config import RADIKARYO_PATH, TIMEOUT_SECONDS
 
 
 # The website's genome choices and radikaryo's genome option after -k for each ("user" is -u, with the visitor's file)
-GENOME_OPTIONS = {"hs1": "--hs1", "hg38": "--hg38", "hg19": "--hg19", "generic": "-g"}
+GENOME_OPTIONS = {"hs1": "--hs1", "hg38": "--hg38", "hg19": "--hg19", "metacentric": "-m"}
 
 
 def run_radikaryo(file_path: Path, input_file_type: str, user_folder: Path, genome: str = "hs1",
                   annotation_kind: str = None, annotation_path: Path = None):
-    """Runs: radikaryo --sdd|--sdr <file_path> -k <genome> <user_folder>, with <genome> one of --hs1, --hg38, --hg19, -g,
+    """Runs: radikaryo --sdd|--sdr <file_path> -k <genome> <user_folder>, with <genome> one of --hs1, --hg38, --hg19, -m,
     -u --cytoband|--centromere <annotation_path>.
-    genome: "hs1" (--hs1, human T2T-CHM13v2.0), "hg38" (--hg38, human GRCh38), "hg19" (--hg19, human GRCh37), "generic" (-g)
+    genome: "hs1" (--hs1, human T2T-CHM13v2.0), "hg38" (--hg38, human GRCh38), "hg19" (--hg19, human GRCh37), "metacentric" (-m)
     or "user" (-u, with annotation_kind "cytoband" or "centromere" and its file).
     radikaryo writes the summary file and the karyogram viewer (in user_folder/temp/) there.
     Returns (success, messages): on failure radikaryo's error messages; on success its warnings, or None."""

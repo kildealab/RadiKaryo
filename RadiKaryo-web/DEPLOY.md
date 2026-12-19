@@ -61,7 +61,7 @@ sudo rm -rf .venv && sudo $(which uv) sync --frozen --python /usr/bin/python3   
 ```bash
 sudo cp /path/to/radikaryo src/RadiKaryo/executable/radikaryo
 sudo chown -R root:www-data . && sudo chmod -R u+rwX,g+rX,g-w,o-w .
-sudo -u www-data src/RadiKaryo/executable/radikaryo -v       # RadiKaryo v1.8
+sudo -u www-data src/RadiKaryo/executable/radikaryo -v       # RadiKaryo v1.9
 ```
 
 **4. Settings.** In `src/.env`, change `TEMP_FOLDER` to `/data/docker_data/RadiKaryo-web` and, if the
@@ -99,7 +99,7 @@ sudo certbot --nginx -d radikaryo.kildealab.com
 ```
 
 Open https://radikaryo.kildealab.com, press Ctrl+Shift+R and draw karyograms once. The viewer's title
-bar and the summary file should say "RadiKaryo v1.8".
+bar and the summary file should say "RadiKaryo v1.9".
 
 **Old address.** Without the old nginx site, karyoke.kildealab.com stops answering. To send its
 visitors to the new address instead, keep a small site for it:

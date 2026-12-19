@@ -25,7 +25,7 @@ MAX_ANNOTATION_MB = 5                                # User-defined cytoband/cen
 MAX_ANNOTATION_BYTES = MAX_ANNOTATION_MB * 1024 * 1024
 # Genome choices under "Choose Genome Build" (the form's values), each turned into radikaryo's option in
 # RadiKaryo/radikaryo.py
-GENOMES = ("hs1", "hg38", "hg19", "generic", "user")
+GENOMES = ("hs1", "hg38", "hg19", "metacentric", "user")
 
 # Shown at the bottom of the page.
 AUTHOR = "Samy Boutros"
@@ -73,8 +73,8 @@ def static_version(name):
 
 
 def radikaryo_version():
-    """Asks the radikaryo executable for its version ("radikaryo -v" prints e.g. "RadiKaryo v1.8") and returns just
-    the number, e.g. "1.8", so the footer always matches the program the site runs. Returns None if the executable
+    """Asks the radikaryo executable for its version ("radikaryo -v" prints e.g. "RadiKaryo v1.9") and returns just
+    the number, e.g. "1.9", so the footer always matches the program the site runs. Returns None if the executable
     is missing or does not answer; the page then leaves the version line out. Changes nothing."""
     try:
         result = subprocess.run([str(RADIKARYO_PATH), "-v"], capture_output=True, text=True, timeout=10)
@@ -197,7 +197,7 @@ def get(session):
                                checked=True),
                         choice("genome", "hg38", "Human - Genome build GRCh38 (hg38) (2013)"),
                         choice("genome", "hg19", "Human - Genome build GRCh37 (hg19) (2009)"),
-                        choice("genome", "generic", "Metacentric (no cytobands)"),   # Centromeres at 50% of each chromosome's length
+                        choice("genome", "metacentric", "Metacentric (no cytobands)"),   # Centromeres at 50% of each chromosome's length
                         choice("genome", "user", "User-defined (your own centromere/cytoband txt files)"),
                         cls="choices genomes"),
                     Div(
