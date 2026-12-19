@@ -42,9 +42,14 @@ FUNDERS = [
     ("frq.png", "Fonds de recherche du Québec"),
     ("msss.png", "Ministère de la Santé et des Services sociaux du Québec"),
 ]
-# Banner at the top of the page: "RadiKaryo" as ASCII art (file in static/). It replaces the title text;
-# the alt text keeps the name readable for screen readers and search engines.
-BANNER_FILE = "ascii-art-text.png"
+# Pictures of the page, all in static/images/:
+# banner at the top of the page, "RadiKaryo" as ASCII art. It replaces the title text; the alt text keeps the name
+# readable for screen readers and search engines.
+BANNER_FILE = "images/ascii-art-text.png"
+FAVICON_FILE = "images/favicon.ico"                 # Browser tab icon (16, 32, 48 and 64 px)
+GITHUB_ICON_FILE = "images/GitHub-Mark-32px.png"    # GitHub logo in front of the footer's GitHub link
+# Logo under "Hosted by" in the footer: (file, name shown to screen readers and on hover)
+HOST = ("images/drac_banner.webp", "Digital Research Alliance of Canada")
 GUIDE_FILE = BASE_DIR / "guide.md"                 # The "How to use" section, written in Markdown
 
 
@@ -91,8 +96,8 @@ app, rt = fast_app(
     sess_https_only=not DEVELOPMENT,
     same_site="strict",
     hdrs=(Link(rel="stylesheet", href=f"/style.css?v={static_version('style.css')}"),
-          # Browser tab icon (static/favicon.ico: 16, 32, 48 and 64 px); ?v= makes browsers fetch a changed icon again
-          Link(rel="icon", href=f"/favicon.ico?v={static_version('favicon.ico')}", type="image/x-icon")),
+          # Browser tab icon; ?v= makes browsers fetch a changed icon again
+          Link(rel="icon", href=f"/{FAVICON_FILE}?v={static_version(FAVICON_FILE)}", type="image/x-icon")),
 )
 
 job_slots = asyncio.Semaphore(MAX_JOBS)
@@ -155,7 +160,8 @@ def get(session):
             Form(hx_post="/run", hx_target="#result", hx_disabled_elt="find button", hx_indicator="#busy",
                  hx_headers=json.dumps({CSRF_HEADER: csrf_token(session)}))(
                 # The SDD/SDR file, with no title of its own (it sits under "Input SDD or SDR files"). SDD is chosen when
-                # the page opens; RadiKaryo never guesses the file type, and stops with "Expected an SDR file, but the file given is an SDD file" when the choice is wrong.
+                # the page opens; RadiKaryo never guesses the file type, and stops with "Expected an SDR file, but the
+                # file given is an SDD file" when the choice is wrong.
                 Fieldset(
                     Div(choice("input_file_type", "sdd", "SDD (DNA damage)", checked=True),
                         choice("input_file_type", "sdr", "SDR (DNA mutations)"),
@@ -256,12 +262,14 @@ def get(session):
 
 
 def site_footer():
-    """Builds the bottom of the page as three spaced sections: GitHub link; authors and date of the last website
-    update; funder logos. Changes nothing."""
+    """Builds the bottom of the page as four spaced sections: GitHub link (with its logo); authors and date of the
+    last website update; funder logos; the logo of the host of the website. Changes nothing."""
     credits = [f"Authors: {AUTHOR}, ", A(LAB_NAME, href=LAB_URL, target="_blank", rel="noopener"), Br(),
                f"Last updated {LAST_UPDATED}"]
     return Footer(
-        Div(A("GitHub", href=GITHUB_URL, target="_blank", rel="noopener"), cls="footer-links"),
+        Div(A(Img(src=f"/{GITHUB_ICON_FILE}", alt="", width="24", height="24"), "GitHub",
+              href=GITHUB_URL, target="_blank", rel="noopener", cls="github-link"),
+            cls="footer-links"),
         P(*credits, cls="byline"),
         Div(
             Small("Funded by"),
@@ -269,41 +277,48 @@ def site_footer():
                 cls="funder-logos"),
             cls="funders",
         ),
+        Div(
+            Small("Hosted by"),
+            Img(src=f"/{HOST[0]}", alt=HOST[1], title=HOST[1], height="50"),
+            cls="funders host",
+        ),
         cls="site-footer",
     )
 
 # ------------------------------------------
-# Search engine robots crawlers and site verifications
+# Search engines: robots.txt, sitemap.xml and Google's site verification file
 # ------------------------------------------
-TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
-# Give verification routes priority
-
+# robots.txt and sitemap.xml are in static/; the paths come from BASE_DIR, so they work whatever folder the site is
+# started from. Google's verification file is in templates/, outside static/.
+TEMPLATES_DIR = BASE_DIR / "templates"
+GOOGLE_VERIFICATION_FILE = "google073cde33dc21f776.html"
 
 
 @rt('/robots.txt')
 def robots():
-    return FileResponse('static/robots.txt', media_type='text/plain')
+    """Sends static/robots.txt, which tells search engine crawlers what they may visit. Changes nothing."""
+    return FileResponse(BASE_DIR / "static" / "robots.txt", media_type="text/plain")
+
 
 @rt('/sitemap.xml')
 def sitemap():
-    return FileResponse('static/sitemap.xml', media_type='application/xml')
+    """Sends static/sitemap.xml, the list of the site's pages for search engines. Changes nothing."""
+    return FileResponse(BASE_DIR / "static" / "sitemap.xml", media_type="application/xml")
 
-@rt('/robots.txt')
-def robots():
-    return FileResponse('static/a6c06bd3d67945d8bed6726ff83f685f.txt', media_type='text/plain')
 
-@rt("/google073cde33dc21f776.html")
+@rt(f"/{GOOGLE_VERIFICATION_FILE}")
 def google_verification():
-    print("google073cde33dc21f776.html")
-    return FileResponse(
-        TEMPLATES_DIR / "google073cde33dc21f776.html",
-        media_type="text/html"
-    )
-verification_path = ("/google073cde33dc21f776.html",)
-for path in verification_path:
-    route = next(r for r in app.router.routes if r.path == path)
+    """Sends Google Search Console's verification file, which proves the site belongs to its owner. Changes nothing."""
+    return FileResponse(TEMPLATES_DIR / GOOGLE_VERIFICATION_FILE, media_type="text/html")
+
+
+# FastHTML's route for files in static/ (any address ending in .html, .txt, ...) was added first and would answer
+# these addresses with "not found"; moving their routes to the front of the list makes them answer first.
+for path in ("/robots.txt", "/sitemap.xml", f"/{GOOGLE_VERIFICATION_FILE}"):
+    route = next(r for r in app.router.routes if getattr(r, "path", None) == path)
     app.router.routes.remove(route)
     app.router.routes.insert(0, route)
+
 
 # ------------------------------------------
 # Running radikaryo
