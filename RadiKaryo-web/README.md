@@ -31,4 +31,4 @@ _Note: A symlink won't work. This is a limitation of the Python package subproce
    #Start the fasthtml uvicorn development server
     uv run radikaryo-web.py   
    ```
-Open http://localhost:5001
+6. Open http://localhost:5001
