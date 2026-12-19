@@ -187,7 +187,7 @@ def get(session):
                     Small("A chosen file is shown in the text box; editing the box uses your text instead."),
                 ),
                 # "Choose Genome Build": where the centromeres (and cytobands) come from; Human T2T-CHM13v2.0 is chosen when the
-                # page opens. First row: the three built-in human builds (left, centre, right); second row: Generic and
+                # page opens. First row: the three built-in human builds (left, centre, right); second row: Metacentric and
                 # User-defined, each between two of them (layout in style.css). "User-defined" opens the panel below
                 # (input.js shows and hides it), for one UCSC-style cytoband or centromere file.
                 # Heading styled like "Input SDD or SDR files" (style.css .form-heading)
@@ -197,7 +197,7 @@ def get(session):
                                checked=True),
                         choice("genome", "hg38", "Human - Genome build GRCh38 (hg38) (2013)"),
                         choice("genome", "hg19", "Human - Genome build GRCh37 (hg19) (2009)"),
-                        choice("genome", "generic", "Generic (Centromeres at 50% chromosome length)"),
+                        choice("genome", "generic", "Metacentric (no cytobands)"),   # Centromeres at 50% of each chromosome's length
                         choice("genome", "user", "User-defined (your own centromere/cytoband txt files)"),
                         cls="choices genomes"),
                     Div(
