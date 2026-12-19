@@ -14,9 +14,9 @@ data, so you can see at a glance which chromosomes are damaged or mutated.
 
 ### Quick start
 
-1. Under **1. Data**, choose **SDD** or **SDR**, then drop your file onto the dashed box, click **Choose File**,
+1. Under **Input SDD or SDR files**, choose **SDD** or **SDR**, then drop your file onto the dashed box, click **Choose File**,
    or paste the file's contents into the text box.
-2. Under **2. Genome**, choose a **Human** genome build (T2T-CHM13v2.0, GRCh38 or GRCh37), **Generic** or **User-defined**
+2. Under **Choose Genome Build**, choose a **Human** genome build (T2T-CHM13v2.0, GRCh38 or GRCh37), **Metacentric** or **User-defined**
    (then also give your cytoband or centromere file).
 3. Click **Submit**.
 4. When "Karyograms ready" appears, click **Open karyogram viewer** or **Download summary file**.
